@@ -106,7 +106,6 @@
     </div>
 
     @if($kioscoAbierto)
-        <!-- SOLO AL PRESIONAR KIOSCO: 4 BOTONES DE CATEGORÍA Y LO DE LA CATEGORÍA ELEGIDA -->
         @php
             $iconosKiosco = [
                 'Bebidas'   => '🥤',
@@ -254,7 +253,6 @@
         </div>
     @elseif(Cache::get('comedor_abierto', true))
         @if(!is_null($turnoVisible))
-            <!-- MENÚ DISPONIBLE: PESTAÑAS DESAYUNO / MENÚ / EXTRAS + COLUMNAS PARALELAS -->
             <div class="mb-8">
                 <div class="flex flex-wrap items-center justify-end gap-4 mb-6">
                     <div class="inline-flex p-1 bg-gray-100 border border-gray-200 rounded-xl gap-1">

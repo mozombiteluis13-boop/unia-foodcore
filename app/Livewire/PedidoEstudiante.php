@@ -17,8 +17,8 @@ class PedidoEstudiante extends Component
     public $seleccionados = [];
     public $saldoActual = null;
     public $nombreEstudiante = '';
-    public $seccionVista = 'menu'; // 'menu', 'extras' o 'kiosco'
-    public bool $kioscoAbierto = false; // Solo true cuando se presiona el botón Kiosco
+    public $seccionVista = 'menu';
+    public bool $kioscoAbierto = false;
     public string $categoriaKioscoActiva = 'Bebidas';
     public array $categoriasKiosco = ['Bebidas', 'Golosinas', 'Snacks', 'Galletas'];
     public array $presentacionSeleccionada = [];
@@ -63,12 +63,10 @@ class PedidoEstudiante extends Component
     {
         $hora = $horaActual ?? Carbon::now('America/Lima')->format('H:i');
 
-        // Desayuno: pedidos permitidos hasta las 09:40 AM (cierra turno a las 10:00 AM)
         if ($hora >= '06:00' && $hora <= '09:40') {
             return 'Desayuno';
         }
 
-        // Almuerzo: pedidos permitidos hasta las 03:40 PM / 15:40 (cierra turno a las 16:00)
         if ($hora >= '11:00' && $hora <= '15:40') {
             return 'Almuerzo';
         }
@@ -80,12 +78,10 @@ class PedidoEstudiante extends Component
     {
         $hora = $horaActual ?? Carbon::now('America/Lima')->format('H:i');
 
-        // Muestra menú de Desayuno hasta las 10:00 AM
         if ($hora >= '06:00' && $hora < '10:00') {
             return 'Desayuno';
         }
 
-        // Muestra menú de Almuerzo hasta las 04:00 PM (16:00)
         if ($hora >= '11:00' && $hora <= '16:00') {
             return 'Almuerzo';
         }
@@ -368,7 +364,7 @@ class PedidoEstudiante extends Component
         }
     }
 
-    private function construirDesglosePedido($insumosDb, $kioscoDb, array $cantidadesComedor, array $itemsKioscoSel): ?array
+    private function construirDesglosePedido($insumosDb, $kioscoDb, array $cantidadesComedor, array $itemsKioscoSel): array
     {
         $totalCalculado = 0;
         $nombresItems = [];
@@ -470,11 +466,11 @@ class PedidoEstudiante extends Component
         }
 
         return [
-            'error'                => null,
-            'total'                => $totalCalculado,
-            'nombres'              => $nombresItems,
-            'demandaPresentacion'  => $demandaPresentacion,
-            'demandaBase'          => $demandaBase,
+            'error'               => null,
+            'total'               => $totalCalculado,
+            'nombres'             => $nombresItems,
+            'demandaPresentacion' => $demandaPresentacion,
+            'demandaBase'         => $demandaBase,
         ];
     }
 

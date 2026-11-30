@@ -15,23 +15,19 @@ class GestionKiosco extends Component
     public string $precio = '';
     public int $stock = 10;
 
-    // Cantidad personalizada por ID de producto para reponer stock base
     public array $cantidadAgregar = [];
 
-    // Presentaciones por ID de producto (agregar nueva)
     public ?int $productoEditandoPresentacion = null;
     public array $nuevaMedida = [];
     public array $nuevoPrecioPresentacion = [];
     public array $nuevoStockPresentacion = [];
 
-    // Editar medida existente
     public ?int $editandoMedidaProdId = null;
     public ?int $editandoMedidaIndice = null;
     public string $medidaEditTexto = '';
     public string $medidaEditPrecio = '';
     public int $medidaEditStock = 0;
 
-    // Editar producto completo
     public ?int $productoEditandoId = null;
     public string $editCategoria = 'Bebidas';
     public string $editNombre = '';

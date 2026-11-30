@@ -30,18 +30,19 @@
     @endif
 
     <!-- 4 BOTONES PRINCIPALES DE CATEGORÍA (PANTALLA COMPLETA POR CATEGORÍA) -->
+    @php
+        $iconos = [
+            'Bebidas'   => '🥤',
+            'Golosinas' => '🍬',
+            'Snacks'    => '🥨',
+            'Galletas'  => '🍪',
+        ];
+    @endphp
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mb-6">
         @foreach ($categorias as $cat)
             @php
                 $activa = ($categoriaActiva === $cat);
                 $imgCat = $imagenesCategorias[$cat] ?? null;
-                $iconoCat = match ($cat) {
-                    'Bebidas'   => '🥤',
-                    'Golosinas' => '🍬',
-                    'Snacks'    => '🥨',
-                    'Galletas'  => '🍪',
-                    default     => '🛒',
-                };
             @endphp
             <button type="button"
                     wire:click="seleccionarCategoria('{{ $cat }}')"
@@ -52,7 +53,7 @@
                              alt="{{ $cat }}"
                              class="w-9 h-9 rounded-xl object-cover bg-slate-950/30 border border-white/10 shrink-0">
                     @else
-                        <span class="text-2xl">{{ $iconoCat }}</span>
+                        <span class="text-2xl">{{ $iconos[$cat] ?? '🛒' }}</span>
                     @endif
                     <span class="text-sm uppercase tracking-wider">{{ $cat }}</span>
                 </div>
@@ -121,15 +122,6 @@
 
         <!-- PANTALLA COMPLETA DE LA CATEGORÍA ACTIVA -->
         <div class="lg:col-span-8 bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-2xl">
-            @php
-                $iconoActiva = match ($categoriaActiva) {
-                    'Bebidas'   => '🥤',
-                    'Golosinas' => '🍬',
-                    'Snacks'    => '🥨',
-                    'Galletas'  => '🍪',
-                    default     => '🛒',
-                };
-            @endphp
             <div class="flex items-center justify-between mb-5 pb-3 border-b border-slate-800">
                 <div class="flex items-center gap-3">
                     @if (!empty($imagenesCategorias[$categoriaActiva]))
@@ -137,7 +129,7 @@
                              alt="{{ $categoriaActiva }}"
                              class="w-10 h-10 rounded-xl object-cover border border-slate-700 shrink-0">
                     @else
-                        <span class="text-2xl">{{ $iconoActiva }}</span>
+                        <span class="text-2xl">{{ $iconos[$categoriaActiva] ?? '🛒' }}</span>
                     @endif
                     <div>
                         <h2 class="text-xl font-black text-white">{{ $categoriaActiva }}</h2>

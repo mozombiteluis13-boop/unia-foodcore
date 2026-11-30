@@ -92,6 +92,11 @@
                 </button>
             @endif
 
+            <span class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
+                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                Kiosco atendiendo
+            </span>
+
             <button type="button"
                     wire:click="abrirKiosco"
                     class="px-4 py-2 rounded-lg text-xs font-extrabold uppercase tracking-wider transition cursor-pointer {{ $kioscoAbierto ? 'bg-amber-500 text-slate-950 shadow-sm' : 'bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-sm' }}">
@@ -214,159 +219,177 @@
                 </div>
             @endif
         </div>
-    @elseif(Cache::get('comedor_abierto', true) && !is_null($turnoVisible))
-        <!-- MENÚ DISPONIBLE: PESTAÑAS DESAYUNO / MENÚ / EXTRAS + COLUMNAS PARALELAS -->
-        <div class="mb-8">
-            <div class="flex flex-wrap items-center justify-end gap-4 mb-6">
-                <div class="inline-flex p-1 bg-gray-100 border border-gray-200 rounded-xl gap-1">
-                    <button type="button"
-                            wire:click="cambiarSeccionVista('menu')"
-                            class="px-4 py-2 rounded-lg text-xs font-extrabold uppercase tracking-wider transition cursor-pointer {{ $seccionVista === 'menu' ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:text-gray-900' }}">
-                        {{ ($turnoVisible ?? null) === 'Desayuno' ? '🍳 Desayuno' : '🍽️ Menú' }}
-                    </button>
-
-                    @if(($turnoVisible ?? null) === 'Almuerzo')
+    @elseif(Cache::get('comedor_abierto', true))
+        @if(!is_null($turnoVisible))
+            <!-- MENÚ DISPONIBLE: PESTAÑAS DESAYUNO / MENÚ / EXTRAS + COLUMNAS PARALELAS -->
+            <div class="mb-8">
+                <div class="flex flex-wrap items-center justify-end gap-4 mb-6">
+                    <div class="inline-flex p-1 bg-gray-100 border border-gray-200 rounded-xl gap-1">
                         <button type="button"
-                                wire:click="cambiarSeccionVista('extras')"
-                                class="px-4 py-2 rounded-lg text-xs font-extrabold uppercase tracking-wider transition cursor-pointer {{ $seccionVista === 'extras' ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-gray-600 hover:text-gray-900' }}">
-                            ⚡ Extras
+                                wire:click="cambiarSeccionVista('menu')"
+                                class="px-4 py-2 rounded-lg text-xs font-extrabold uppercase tracking-wider transition cursor-pointer {{ $seccionVista === 'menu' ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-600 hover:text-gray-900' }}">
+                            {{ ($turnoVisible ?? null) === 'Desayuno' ? '🍳 Desayuno' : '🍽️ Menú' }}
                         </button>
-                    @endif
+
+                        @if(($turnoVisible ?? null) === 'Almuerzo')
+                            <button type="button"
+                                    wire:click="cambiarSeccionVista('extras')"
+                                    class="px-4 py-2 rounded-lg text-xs font-extrabold uppercase tracking-wider transition cursor-pointer {{ $seccionVista === 'extras' ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-gray-600 hover:text-gray-900' }}">
+                                ⚡ Extras
+                            </button>
+                        @endif
+                    </div>
                 </div>
-            </div>
 
-            @php
-                $grupos = $insumos->groupBy(function($item) {
-                    $cat = trim($item->categoria ?? $item->unidad ?? '');
-                    $nombreLower = strtolower($item->nombre);
+                @php
+                    $grupos = $insumos->groupBy(function($item) {
+                        $cat = trim($item->categoria ?? $item->unidad ?? '');
+                        $nombreLower = strtolower($item->nombre);
 
-                    if(!empty($cat) && strcasecmp($cat, 'General') !== 0 && strcasecmp($cat, 'Porción') !== 0) {
-                        return strtoupper($cat);
-                    }
+                        if(!empty($cat) && strcasecmp($cat, 'General') !== 0 && strcasecmp($cat, 'Porción') !== 0) {
+                            return strtoupper($cat);
+                        }
 
-                    if(str_contains($nombreLower, 'camu') || str_contains($nombreLower, 'chicha') || str_contains($nombreLower, 'maracuya') || str_contains($nombreLower, 'jugo') || str_contains($nombreLower, 'refresco') || str_contains($nombreLower, 'kinua') || str_contains($nombreLower, 'quinua') || str_contains($nombreLower, 'te')) {
-                        return 'BEBIDAS';
-                    }
-                    elseif(str_contains($nombreLower, 'pan') || str_contains($nombreLower, 'huevo') || str_contains($nombreLower, 'palta')) {
-                        return 'PANES';
-                    }
-                    elseif(str_contains($nombreLower, 'huancaina') || str_contains($nombreLower, 'postre') || str_contains($nombreLower, 'gelatina') || str_contains($nombreLower, 'mazamorra') || str_contains($nombreLower, 'fruta')) {
-                        return 'POSTRES';
-                    }
-                    else {
-                        return 'PLATOS DE FONDO';
-                    }
-                });
-            @endphp
+                        if(str_contains($nombreLower, 'camu') || str_contains($nombreLower, 'chicha') || str_contains($nombreLower, 'maracuya') || str_contains($nombreLower, 'jugo') || str_contains($nombreLower, 'refresco') || str_contains($nombreLower, 'kinua') || str_contains($nombreLower, 'quinua') || str_contains($nombreLower, 'te')) {
+                            return 'BEBIDAS';
+                        }
+                        elseif(str_contains($nombreLower, 'pan') || str_contains($nombreLower, 'huevo') || str_contains($nombreLower, 'palta')) {
+                            return 'PANES';
+                        }
+                        elseif(str_contains($nombreLower, 'huancaina') || str_contains($nombreLower, 'postre') || str_contains($nombreLower, 'gelatina') || str_contains($nombreLower, 'mazamorra') || str_contains($nombreLower, 'fruta')) {
+                            return 'POSTRES';
+                        }
+                        else {
+                            return 'PLATOS DE FONDO';
+                        }
+                    });
+                @endphp
 
-            <div class="w-full overflow-x-auto pb-4">
-                <div class="flex gap-6 items-start min-w-[700px]">
-                    @forelse($grupos as $categoriaNombre => $items)
-                        @php
-                            $esColumnaAcompanamiento = (($turnoVisible ?? null) === 'Almuerzo' && $seccionVista === 'menu' && in_array($categoriaNombre, ['BEBIDAS', 'POSTRES'], true));
-                        @endphp
+                <div class="w-full overflow-x-auto pb-4">
+                    <div class="flex gap-6 items-start min-w-[700px]">
+                        @forelse($grupos as $categoriaNombre => $items)
+                            @php
+                                $esColumnaAcompanamiento = (($turnoVisible ?? null) === 'Almuerzo' && $seccionVista === 'menu' && in_array($categoriaNombre, ['BEBIDAS', 'POSTRES'], true));
+                            @endphp
 
-                        <div class="w-80 flex-shrink-0 bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
-                            <div class="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
-                                <div class="flex items-center gap-2">
-                                    <span class="w-2.5 h-5 rounded-full {{ $seccionVista === 'extras' ? 'bg-amber-500' : 'bg-emerald-600' }}"></span>
-                                    <h4 class="text-base font-black uppercase tracking-wider text-gray-900">
-                                        {{ $categoriaNombre }}
-                                    </h4>
+                            <div class="w-80 flex-shrink-0 bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
+                                <div class="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-2.5 h-5 rounded-full {{ $seccionVista === 'extras' ? 'bg-amber-500' : 'bg-emerald-600' }}"></span>
+                                        <h4 class="text-base font-black uppercase tracking-wider text-gray-900">
+                                            {{ $categoriaNombre }}
+                                        </h4>
+                                    </div>
+                                    <span class="text-xs font-bold {{ $seccionVista === 'extras' ? 'text-amber-700 bg-amber-50' : 'text-emerald-700 bg-emerald-50' }} px-2.5 py-1 rounded-full">
+                                        {{ $items->count() }} {{ $items->count() == 1 ? 'opción' : 'opciones' }}
+                                    </span>
                                 </div>
-                                <span class="text-xs font-bold {{ $seccionVista === 'extras' ? 'text-amber-700 bg-amber-50' : 'text-emerald-700 bg-emerald-50' }} px-2.5 py-1 rounded-full">
-                                    {{ $items->count() }} {{ $items->count() == 1 ? 'opción' : 'opciones' }}
-                                </span>
-                            </div>
 
-                            @if($esColumnaAcompanamiento && !($tieneMenuSeleccionado ?? false))
-                                <div class="mb-3 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800">
-                                    🔒 Selecciona primero tu Plato de Fondo para habilitar {{ strtolower($categoriaNombre) }}.
-                                </div>
-                            @endif
+                                @if($esColumnaAcompanamiento && !($tieneMenuSeleccionado ?? false))
+                                    <div class="mb-3 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800">
+                                        🔒 Selecciona primero tu Plato de Fondo para habilitar {{ strtolower($categoriaNombre) }}.
+                                    </div>
+                                @endif
 
-                            <div class="max-h-[450px] overflow-y-auto pr-2 flex flex-col gap-4">
-                                @foreach($items as $item)
-                                    @php
-                                        $bloqueadoPorFaltaDeMenu = (
-                                            ($item->turno ?? '') === 'Almuerzo'
-                                            && !($item->es_extra ?? false)
-                                            && (float) ($item->precio ?? 0) <= 0
-                                            && $esColumnaAcompanamiento
-                                            && !($tieneMenuSeleccionado ?? false)
-                                        );
-                                    @endphp
+                                <div class="max-h-[450px] overflow-y-auto pr-2 flex flex-col gap-4">
+                                    @foreach($items as $item)
+                                        @php
+                                            $bloqueadoPorFaltaDeMenu = (
+                                                ($item->turno ?? '') === 'Almuerzo'
+                                                && !($item->es_extra ?? false)
+                                                && (float) ($item->precio ?? 0) <= 0
+                                                && $esColumnaAcompanamiento
+                                                && !($tieneMenuSeleccionado ?? false)
+                                            );
+                                        @endphp
 
-                                    <div class="border border-gray-200 rounded-xl p-4 bg-gradient-to-br from-gray-50/50 to-white shadow-sm flex flex-col justify-between">
-                                        <div>
-                                            <div class="flex justify-between items-start mb-2 gap-2">
-                                                <div class="flex items-center gap-1.5 flex-wrap">
-                                                    <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                                                        {{ $item->turno ?? 'General' }}
-                                                    </span>
-                                                    @if($item->es_extra ?? false)
-                                                        <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                                                            EXTRA
+                                        <div class="border border-gray-200 rounded-xl p-4 bg-gradient-to-br from-gray-50/50 to-white shadow-sm flex flex-col justify-between">
+                                            <div>
+                                                <div class="flex justify-between items-start mb-2 gap-2">
+                                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                                        <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                                                            {{ $item->turno ?? 'General' }}
+                                                        </span>
+                                                        @if($item->es_extra ?? false)
+                                                            <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                                                                EXTRA
+                                                            </span>
+                                                        @endif
+                                                    </div>
+
+                                                    @if($item->cantidad > 0)
+                                                        <span class="inline-flex items-center text-xs font-bold text-green-600">
+                                                            <span class="w-2 h-2 mr-1.5 bg-green-500 rounded-full animate-pulse"></span> Disponible
+                                                        </span>
+                                                    @else
+                                                        <span class="inline-flex items-center text-xs font-bold text-red-500">
+                                                            ❌ Agotado
                                                         </span>
                                                     @endif
                                                 </div>
 
-                                                @if($item->cantidad > 0)
-                                                    <span class="inline-flex items-center text-xs font-bold text-green-600">
-                                                        <span class="w-2 h-2 mr-1.5 bg-green-500 rounded-full animate-pulse"></span> Disponible
-                                                    </span>
-                                                @else
-                                                    <span class="inline-flex items-center text-xs font-bold text-red-500">
-                                                        ❌ Agotado
-                                                    </span>
-                                                @endif
+                                                <h3 class="text-lg font-extrabold text-gray-800 mb-1">{{ $item->nombre }}</h3>
+
+                                                <div class="{{ ($item->es_extra ?? false) ? 'text-amber-700' : 'text-emerald-700' }} font-black text-sm mb-2">
+                                                    @if(($item->precio ?? 0) > 0)
+                                                        Precio: S/. {{ number_format($item->precio, 2) }}
+                                                    @else
+                                                        INCLUIDO (S/. 0.00)
+                                                    @endif
+                                                </div>
+
+                                                <p class="text-xs text-gray-600 mb-4">
+                                                    Raciones disponibles: <span class="font-extrabold text-emerald-600 text-base">{{ $item->cantidad }}</span>
+                                                </p>
                                             </div>
 
-                                            <h3 class="text-lg font-extrabold text-gray-800 mb-1">{{ $item->nombre }}</h3>
-
-                                            <div class="{{ ($item->es_extra ?? false) ? 'text-amber-700' : 'text-emerald-700' }} font-black text-sm mb-2">
-                                                @if(($item->precio ?? 0) > 0)
-                                                    Precio: S/. {{ number_format($item->precio, 2) }}
+                                            <div>
+                                                @if($item->cantidad <= 0)
+                                                    <button disabled class="w-full bg-gray-200 text-gray-400 font-bold py-2.5 px-4 rounded-xl text-xs cursor-not-allowed">
+                                                        Sin Stock Disponible
+                                                    </button>
+                                                @elseif($bloqueadoPorFaltaDeMenu)
+                                                    <button disabled class="w-full bg-gray-100 border border-gray-200 text-gray-400 font-bold py-2.5 px-4 rounded-xl text-xs cursor-not-allowed flex items-center justify-center gap-1.5">
+                                                        <span>🔒</span> Elige tu Menú primero
+                                                    </button>
                                                 @else
-                                                    INCLUIDO (S/. 0.00)
+                                                    <button wire:click="agregarItem({{ $item->id }})"
+                                                            class="w-full {{ ($item->es_extra ?? false) ? 'bg-amber-500 hover:bg-amber-600 text-slate-950' : 'bg-emerald-600 hover:bg-emerald-700 text-white' }} font-bold py-2.5 px-4 rounded-xl text-xs transition shadow-md flex items-center justify-center gap-2 cursor-pointer">
+                                                        <span>🛒</span> {{ ($item->es_extra ?? false) ? 'Solicitar Extra' : 'Solicitar mi Ración' }}
+                                                    </button>
                                                 @endif
                                             </div>
-
-                                            <p class="text-xs text-gray-600 mb-4">
-                                                Raciones disponibles: <span class="font-extrabold text-emerald-600 text-base">{{ $item->cantidad }}</span>
-                                            </p>
                                         </div>
-
-                                        <div>
-                                            @if($item->cantidad <= 0)
-                                                <button disabled class="w-full bg-gray-200 text-gray-400 font-bold py-2.5 px-4 rounded-xl text-xs cursor-not-allowed">
-                                                    Sin Stock Disponible
-                                                </button>
-                                            @elseif($bloqueadoPorFaltaDeMenu)
-                                                <button disabled class="w-full bg-gray-100 border border-gray-200 text-gray-400 font-bold py-2.5 px-4 rounded-xl text-xs cursor-not-allowed flex items-center justify-center gap-1.5">
-                                                    <span>🔒</span> Elige tu Menú primero
-                                                </button>
-                                            @else
-                                                <button wire:click="agregarItem({{ $item->id }})"
-                                                        class="w-full {{ ($item->es_extra ?? false) ? 'bg-amber-500 hover:bg-amber-600 text-slate-950' : 'bg-emerald-600 hover:bg-emerald-700 text-white' }} font-bold py-2.5 px-4 rounded-xl text-xs transition shadow-md flex items-center justify-center gap-2 cursor-pointer">
-                                                    <span>🛒</span> {{ ($item->es_extra ?? false) ? 'Solicitar Extra' : 'Solicitar mi Ración' }}
-                                                </button>
-                                            @endif
-                                        </div>
-                                    </div>
-                                @endforeach
+                                    @endforeach
+                                </div>
                             </div>
-                        </div>
-                    @empty
-                        <div class="w-full text-center py-10 text-gray-400 bg-white rounded-2xl border">
-                            <p class="text-base font-semibold">
-                                {{ $seccionVista === 'extras' ? 'No hay extras disponibles en este momento.' : 'No hay menús disponibles en este momento.' }}
-                            </p>
-                        </div>
-                    @endforelse
+                        @empty
+                            <div class="w-full text-center py-10 text-gray-400 bg-white rounded-2xl border">
+                                <p class="text-base font-semibold">
+                                    {{ $seccionVista === 'extras' ? 'No hay extras disponibles en este momento.' : 'No hay menús disponibles en este momento.' }}
+                                </p>
+                            </div>
+                        @endforelse
+                    </div>
                 </div>
             </div>
-        </div>
+        @else
+            <div class="bg-white border border-emerald-100 rounded-3xl p-10 text-center shadow-sm max-w-xl mx-auto my-6">
+                <div class="inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 px-4 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider mb-4">
+                    <span class="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
+                    Comedor ABIERTO
+                </div>
+                <h2 class="text-xl font-black text-gray-900 mb-2">El Comedor está ABIERTO</h2>
+                <p class="text-sm text-gray-500 font-medium leading-relaxed max-w-md mx-auto mb-6">
+                    Por ahora no hay menú publicado para este momento, pero el <span class="font-bold text-amber-700">Kiosco sí está disponible</span> para comprar con tu saldo.
+                </p>
+                <button type="button"
+                        wire:click="abrirKiosco"
+                        class="inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-600 text-slate-950 px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition shadow-sm cursor-pointer">
+                    <span>🥤</span> Ir al Kiosco
+                </button>
+            </div>
+        @endif
     @else
         <div class="bg-white border border-rose-100 rounded-3xl p-12 text-center shadow-sm max-w-xl mx-auto my-6">
             <div class="w-20 h-20 bg-rose-50 text-rose-600 rounded-3xl flex items-center justify-center text-4xl mx-auto mb-6 shadow-sm">
@@ -374,11 +397,18 @@
             </div>
             <h2 class="text-2xl font-black text-gray-900 mb-2">El Comedor se encuentra CERRADO</h2>
             <p class="text-sm text-gray-500 font-medium leading-relaxed max-w-md mx-auto mb-6">
-                En este momento el servicio de comedor no está recibiendo solicitudes. Puedes presionar el botón <span class="font-bold text-amber-700">Kiosco</span> arriba para comprar con tu saldo.
+                En este momento el servicio de comedor no está recibiendo solicitudes, pero el <span class="font-bold text-amber-700">Kiosco sí está disponible</span> para comprar con tu saldo.
             </p>
-            <div class="inline-flex items-center gap-2 bg-rose-50 text-rose-700 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider">
-                <span class="w-2 h-2 rounded-full bg-rose-600 animate-pulse"></span>
-                Servicio no disponible
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <div class="inline-flex items-center gap-2 bg-rose-50 text-rose-700 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider">
+                    <span class="w-2 h-2 rounded-full bg-rose-600 animate-pulse"></span>
+                    Comedor cerrado
+                </div>
+                <button type="button"
+                        wire:click="abrirKiosco"
+                        class="inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-600 text-slate-950 px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition shadow-sm cursor-pointer">
+                    <span>🥤</span> Ir al Kiosco
+                </button>
             </div>
         </div>
     @endif

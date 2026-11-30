@@ -30,19 +30,18 @@
     @endif
 
     <!-- 4 BOTONES PRINCIPALES DE CATEGORÍA (PANTALLA COMPLETA POR CATEGORÍA) -->
-    @php
-        $iconos = [
-            'Bebidas'   => '🥤',
-            'Golosinas' => '🍬',
-            'Snacks'    => '🥨',
-            'Galletas'  => '🍪',
-        ];
-    @endphp
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mb-6">
         @foreach ($categorias as $cat)
             @php
                 $activa = ($categoriaActiva === $cat);
                 $imgCat = $imagenesCategorias[$cat] ?? null;
+                $iconoCat = match ($cat) {
+                    'Bebidas'   => '🥤',
+                    'Golosinas' => '🍬',
+                    'Snacks'    => '🥨',
+                    'Galletas'  => '🍪',
+                    default     => '🛒',
+                };
             @endphp
             <button type="button"
                     wire:click="seleccionarCategoria('{{ $cat }}')"
@@ -53,7 +52,7 @@
                              alt="{{ $cat }}"
                              class="w-9 h-9 rounded-xl object-cover bg-slate-950/30 border border-white/10 shrink-0">
                     @else
-                        <span class="text-2xl">{{ $iconos[$cat] ?? '🛒' }}</span>
+                        <span class="text-2xl">{{ $iconoCat }}</span>
                     @endif
                     <span class="text-sm uppercase tracking-wider">{{ $cat }}</span>
                 </div>
@@ -122,6 +121,15 @@
 
         <!-- PANTALLA COMPLETA DE LA CATEGORÍA ACTIVA -->
         <div class="lg:col-span-8 bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-2xl">
+            @php
+                $iconoActiva = match ($categoriaActiva) {
+                    'Bebidas'   => '🥤',
+                    'Golosinas' => '🍬',
+                    'Snacks'    => '🥨',
+                    'Galletas'  => '🍪',
+                    default     => '🛒',
+                };
+            @endphp
             <div class="flex items-center justify-between mb-5 pb-3 border-b border-slate-800">
                 <div class="flex items-center gap-3">
                     @if (!empty($imagenesCategorias[$categoriaActiva]))
@@ -129,7 +137,7 @@
                              alt="{{ $categoriaActiva }}"
                              class="w-10 h-10 rounded-xl object-cover border border-slate-700 shrink-0">
                     @else
-                        <span class="text-2xl">{{ $iconos[$categoriaActiva] ?? '🛒' }}</span>
+                        <span class="text-2xl">{{ $iconoActiva }}</span>
                     @endif
                     <div>
                         <h2 class="text-xl font-black text-white">{{ $categoriaActiva }}</h2>
@@ -149,6 +157,9 @@
             @else
                 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                     @foreach ($productos as $prod)
+                        @php
+                            $presentacionesProd = is_array($prod->presentaciones) ? $prod->presentaciones : [];
+                        @endphp
                         <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between gap-4 hover:border-amber-500/40 transition">
                             <div>
                                 @if ($prod->imagen_url)
@@ -168,11 +179,102 @@
                                     </span>
                                 </div>
 
-                                <h3 class="text-base font-extrabold text-white mt-2.5">{{ $prod->nombre }}</h3>
+                                <div class="flex items-start justify-between gap-2 mt-2.5">
+                                    <h3 class="text-base font-extrabold text-white">{{ $prod->nombre }}</h3>
+                                    <button type="button"
+                                            wire:click="alternarFormularioPresentacion({{ $prod->id }})"
+                                            class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-bold text-[11px] shrink-0 transition cursor-pointer">
+                                        + Medida
+                                    </button>
+                                </div>
 
                                 <p class="text-lg font-black text-cyan-400 font-mono mt-1">
                                     S/. {{ number_format((float) $prod->precio, 2) }}
                                 </p>
+
+                                @if (!empty($presentacionesProd))
+                                    <div class="mt-2.5 flex flex-wrap gap-1.5">
+                                        @foreach ($presentacionesProd as $idx => $pres)
+                                            @php $stockPres = (int) ($pres['stock'] ?? 0); @endphp
+                                            <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-mono text-slate-200">
+                                                <span>
+                                                    {{ $pres['medida'] }} · S/. {{ number_format((float) $pres['precio'], 2) }}
+                                                    <strong class="{{ $stockPres > 0 ? 'text-emerald-400' : 'text-rose-400' }}">(Stk: {{ $stockPres }})</strong>
+                                                </span>
+                                                <button type="button"
+                                                        wire:click="iniciarEditarMedida({{ $prod->id }}, {{ $idx }})"
+                                                        class="text-sky-400 hover:text-sky-300 font-bold cursor-pointer px-0.5"
+                                                        title="Editar medida">✎</button>
+                                                <button type="button"
+                                                        wire:click="quitarPresentacion({{ $prod->id }}, {{ $idx }})"
+                                                        class="text-rose-400 hover:text-rose-300 font-bold cursor-pointer px-0.5"
+                                                        title="Quitar medida">×</button>
+                                            </span>
+                                        @endforeach
+                                    </div>
+                                @endif
+
+                                @if ($editandoMedidaProdId === $prod->id && !is_null($editandoMedidaIndice))
+                                    <div class="mt-3 p-2.5 rounded-xl bg-slate-900 border border-sky-500/40 space-y-2">
+                                        <p class="text-[11px] font-bold text-sky-300 uppercase">Editar medida</p>
+                                        <div class="grid grid-cols-3 gap-1.5">
+                                            <input type="text"
+                                                   wire:model="medidaEditTexto"
+                                                   placeholder="Medida"
+                                                   class="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-sky-500">
+                                            <input type="number"
+                                                   step="0.10"
+                                                   min="0.10"
+                                                   wire:model="medidaEditPrecio"
+                                                   placeholder="Precio"
+                                                   class="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-sky-500">
+                                            <input type="number"
+                                                   min="0"
+                                                   wire:model="medidaEditStock"
+                                                   placeholder="Stock"
+                                                   class="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-sky-500">
+                                        </div>
+                                        <div class="flex gap-2">
+                                            <button type="button"
+                                                    wire:click="guardarEdicionMedida"
+                                                    class="flex-1 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-[11px] uppercase cursor-pointer">
+                                                Guardar
+                                            </button>
+                                            <button type="button"
+                                                    wire:click="cancelarEditarMedida"
+                                                    class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px] uppercase cursor-pointer">
+                                                Cancelar
+                                            </button>
+                                        </div>
+                                    </div>
+                                @endif
+
+                                @if ($productoEditandoPresentacion === $prod->id)
+                                    <div class="mt-3 p-2.5 rounded-xl bg-slate-900 border border-amber-500/40 space-y-2">
+                                        <div class="grid grid-cols-3 gap-1.5">
+                                            <input type="text"
+                                                   wire:model="nuevaMedida.{{ $prod->id }}"
+                                                   placeholder="Ej. 3 L"
+                                                   class="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500">
+                                            <input type="number"
+                                                   step="0.10"
+                                                   min="0.10"
+                                                   wire:model="nuevoPrecioPresentacion.{{ $prod->id }}"
+                                                   placeholder="S/."
+                                                   class="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-amber-500">
+                                            <input type="number"
+                                                   min="0"
+                                                   wire:model="nuevoStockPresentacion.{{ $prod->id }}"
+                                                   placeholder="Stock"
+                                                   class="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-amber-500">
+                                        </div>
+                                        <button type="button"
+                                                wire:click="agregarPresentacion({{ $prod->id }})"
+                                                class="w-full py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] uppercase cursor-pointer">
+                                            Guardar medida
+                                        </button>
+                                    </div>
+                                @endif
 
                                 @if ($productoEditandoId === $prod->id)
                                     <div class="mt-3 p-3 rounded-xl bg-slate-900 border border-indigo-500/40 space-y-2.5">
@@ -197,7 +299,7 @@
 
                                         <div class="grid grid-cols-2 gap-2">
                                             <div>
-                                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">Precio (S/.)</label>
+                                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">Precio base (S/.)</label>
                                                 <input type="number"
                                                        step="0.10"
                                                        min="0.10"

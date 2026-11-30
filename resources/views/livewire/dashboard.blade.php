@@ -6,6 +6,7 @@
         $esDesayuno = ($horaActual >= 700 && $horaActual <= 930);
         $esAlmuerzo = ($horaActual >= 1130 && $horaActual <= 1500);
         $totalProductosKiosco = \App\Models\ProductoKiosco::where('activo', true)->count();
+        $opcionesMenuDisponibles = $totalInsumos ?? \App\Models\Insumo::where('cantidad', '>', 0)->count();
         $rubrosSemana = $reporteSemanal['rubros'] ?? [];
         $totalSemanal = $reporteSemanal['total'] ?? 0;
         $rangoSemana = $reporteSemanal['rango'] ?? '';
@@ -231,7 +232,7 @@
                         <span class="text-[11px] font-mono uppercase tracking-wider text-indigo-400 bg-indigo-500/10 px-3 py-1 rounded-full border border-indigo-500/20">Catálogo</span>
                     </div>
                     <p class="text-xs font-mono uppercase tracking-wider text-slate-400 font-bold">Opciones Menú</p>
-                    <h2 class="text-4xl font-black text-white mt-1 tracking-tight">{{ $totalInsumos }}</h2>
+                    <h2 class="text-4xl font-black text-white mt-1 tracking-tight">{{ $opcionesMenuDisponibles }}</h2>
                 </div>
                 <div class="mt-5">
                     <a href="/inventario" class="w-full py-3 px-4 rounded-2xl bg-slate-800/90 hover:bg-slate-800 text-slate-200 hover:text-white font-bold text-xs uppercase tracking-widest transition-all flex items-center justify-between border border-slate-700/60">

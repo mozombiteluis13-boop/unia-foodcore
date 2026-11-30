@@ -179,11 +179,13 @@ class Dashboard extends Component
                 'total'  => 0.0,
             ];
 
+        $menuDisponible = Insumo::where('cantidad', '>', 0)->latest()->get();
+
         return view('livewire.dashboard', [
             'almuerzosHoy'        => Consumo::whereDate('created_at', Carbon::today())->count(),
             'estudiantesActivos'  => Estudiante::where('activo', true)->count(),
-            'totalInsumos'        => Insumo::count(),
-            'menuDelDia'          => Insumo::latest()->get(),
+            'totalInsumos'        => $menuDisponible->count(),
+            'menuDelDia'          => $menuDisponible,
             'ultimasAsistencias'  => Consumo::whereDate('created_at', Carbon::today())
                                         ->latest()
                                         ->take(10)

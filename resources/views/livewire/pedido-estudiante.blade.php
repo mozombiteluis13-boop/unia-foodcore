@@ -165,16 +165,6 @@
                 <div class="max-h-[420px] overflow-y-auto pr-2">
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                         @foreach($productosKiosco as $prod)
-                            @php
-                                $presentacionesKiosco = is_array($prod->presentaciones) ? $prod->presentaciones : [];
-                                $indiceElegido = $presentacionSeleccionada[$prod->id] ?? null;
-                                $opcionActiva = (!is_null($indiceElegido) && isset($presentacionesKiosco[$indiceElegido]))
-                                    ? $presentacionesKiosco[$indiceElegido]
-                                    : null;
-                                $precioMostrar = $opcionActiva ? (float) $opcionActiva['precio'] : (float) $prod->precio;
-                                $stockMostrar = $opcionActiva ? (int) ($opcionActiva['stock'] ?? 0) : (int) $prod->stock;
-                            @endphp
-
                             <div class="border border-gray-200 rounded-xl p-4 bg-gradient-to-br from-gray-50/60 to-white shadow-sm flex flex-col justify-between">
                                 <div>
                                     @if(!empty($prod->imagen_url))
@@ -190,7 +180,7 @@
                                             {{ $prod->categoria }}
                                         </span>
 
-                                        @if($stockMostrar > 0)
+                                        @if((int) $prod->stock > 0)
                                             <span class="inline-flex items-center text-xs font-bold text-green-600">
                                                 <span class="w-2 h-2 mr-1.5 bg-green-500 rounded-full animate-pulse"></span> Disponible
                                             </span>
@@ -201,40 +191,17 @@
                                         @endif
                                     </div>
 
-                                    <h3 class="text-base font-extrabold text-gray-800 mb-1">
-                                        {{ $prod->nombre }}
-                                        @if($opcionActiva)
-                                            <span class="text-xs font-bold text-amber-700">({{ $opcionActiva['medida'] }})</span>
-                                        @endif
-                                    </h3>
-
-                                    @if(!empty($presentacionesKiosco))
-                                        <div class="flex flex-wrap gap-1.5 mb-2">
-                                            @foreach($presentacionesKiosco as $idxP => $presK)
-                                                @php
-                                                    $esElegida = ((int) $indiceElegido === (int) $idxP);
-                                                    $stkP = (int) ($presK['stock'] ?? 0);
-                                                @endphp
-                                                <button type="button"
-                                                        wire:click="seleccionarPresentacionKiosco({{ $prod->id }}, {{ $idxP }})"
-                                                        class="px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer {{ $esElegida ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100' }}">
-                                                    {{ $presK['medida'] }} · S/. {{ number_format((float) $presK['precio'], 2) }} ({{ $stkP }})
-                                                </button>
-                                            @endforeach
-                                        </div>
-                                    @endif
-
+                                    <h3 class="text-base font-extrabold text-gray-800 mb-1">{{ $prod->nombre }}</h3>
                                     <div class="text-amber-700 font-black text-sm mb-2">
-                                        Precio: S/. {{ number_format($precioMostrar, 2) }}
+                                        Precio: S/. {{ number_format((float) $prod->precio, 2) }}
                                     </div>
-
                                     <p class="text-xs text-gray-600 mb-4">
-                                        Stock disponible: <span class="font-extrabold text-amber-700 text-sm">{{ $stockMostrar }}</span>
+                                        Stock disponible: <span class="font-extrabold text-amber-700 text-sm">{{ $prod->stock }}</span>
                                     </p>
                                 </div>
 
                                 <div>
-                                    @if($stockMostrar > 0)
+                                    @if((int) $prod->stock > 0)
                                         <button type="button"
                                                 wire:click="agregarProductoKiosco({{ $prod->id }})"
                                                 class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 px-4 rounded-xl text-xs transition shadow-sm flex items-center justify-center gap-2 cursor-pointer">

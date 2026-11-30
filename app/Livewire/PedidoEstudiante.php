@@ -21,7 +21,6 @@ class PedidoEstudiante extends Component
     public bool $kioscoAbierto = false; // Solo true cuando se presiona el botón Kiosco
     public string $categoriaKioscoActiva = 'Bebidas';
     public array $categoriasKiosco = ['Bebidas', 'Golosinas', 'Snacks', 'Galletas'];
-    public array $presentacionSeleccionada = [];
 
     private function buscarArchivoImagenKiosco(string $baseSinExtension): ?string
     {
@@ -185,11 +184,6 @@ class PedidoEstudiante extends Component
         }
     }
 
-    public function seleccionarPresentacionKiosco(int $productoId, int $indice): void
-    {
-        $this->presentacionSeleccionada[$productoId] = $indice;
-    }
-
     public function agregarItem($insumoId)
     {
         if (!$this->turnoPermitidoParaPedir()) {
@@ -294,59 +288,37 @@ class PedidoEstudiante extends Component
         }
 
         $producto = ProductoKiosco::where('activo', true)->find($productoId);
-        if (!$producto) {
-            session()->flash('error', 'Este producto del Kiosco no está disponible.');
+        if (!$producto || (int) $producto->stock <= 0) {
+            session()->flash('error', 'No hay stock disponible para este producto del Kiosco.');
             return;
         }
 
-        $presentaciones = is_array($producto->presentaciones) ? $producto->presentaciones : [];
-        $idxElegido = $this->presentacionSeleccionada[$producto->id] ?? null;
-        $opcion = (!is_null($idxElegido) && isset($presentaciones[$idxElegido])) ? $presentaciones[$idxElegido] : null;
-
-        if ($opcion) {
-            $stockDisp = (int) ($opcion['stock'] ?? 0);
-            $precioReal = (float) ($opcion['precio'] ?? 0);
-            $nombreMostrado = $producto->nombre . ' (' . $opcion['medida'] . ')';
-            $claveCarrito = $producto->id . '_p_' . $idxElegido;
-        } else {
-            $stockDisp = (int) $producto->stock;
-            $precioReal = (float) ($producto->precio ?? 0);
-            $nombreMostrado = $producto->nombre;
-            $claveCarrito = $producto->id . '_base';
-        }
-
-        if ($stockDisp <= 0) {
-            session()->flash('error', 'No hay stock disponible para ' . $nombreMostrado . '.');
-            return;
-        }
-
+        $precioReal = (float) ($producto->precio ?? 0);
         if ($precioReal <= 0) {
             session()->flash('error', 'Este producto del Kiosco no tiene un precio válido configurado.');
             return;
         }
 
         $vecesEnCarrito = collect($this->seleccionados)
-            ->filter(fn ($sel) => ($sel['origen'] ?? 'comedor') === 'kiosco' && (string) ($sel['clave_stock'] ?? ($sel['id'] . '_base')) === $claveCarrito)
+            ->filter(fn ($sel) => ($sel['origen'] ?? 'comedor') === 'kiosco' && (int) ($sel['id'] ?? 0) === (int) $producto->id)
             ->count();
 
-        if (($vecesEnCarrito + 1) > $stockDisp) {
-            session()->flash('error', 'Ya alcanzaste el stock disponible de ' . $nombreMostrado . '.');
+        if (($vecesEnCarrito + 1) > (int) $producto->stock) {
+            session()->flash('error', 'Ya alcanzaste el stock disponible de ' . $producto->nombre . '.');
             return;
         }
 
         $this->seleccionados[] = [
-            'origen'           => 'kiosco',
-            'id'               => $producto->id,
-            'presentacion_idx' => $opcion ? (int) $idxElegido : null,
-            'clave_stock'      => $claveCarrito,
-            'nombre'           => $nombreMostrado,
-            'categoria'        => 'KIOSCO - ' . strtoupper($producto->categoria),
-            'unidad'           => $producto->categoria,
-            'es_extra'         => false,
-            'precio'           => $precioReal,
+            'origen'    => 'kiosco',
+            'id'        => $producto->id,
+            'nombre'    => $producto->nombre,
+            'categoria' => 'KIOSCO - ' . strtoupper($producto->categoria),
+            'unidad'    => $producto->categoria,
+            'es_extra'  => false,
+            'precio'    => $precioReal,
         ];
 
-        session()->flash('mensaje', '¡' . $nombreMostrado . ' (Kiosco) agregado a tu selección!');
+        session()->flash('mensaje', '¡' . $producto->nombre . ' (Kiosco) agregado a tu selección!');
     }
 
     public function quitarItem($index)
@@ -402,8 +374,7 @@ class PedidoEstudiante extends Component
             }
 
             $cantidadesComedor = [];
-            $itemsKioscoSel = [];
-            $idsKiosco = [];
+            $cantidadesKiosco = [];
 
             foreach ($this->seleccionados as $sel) {
                 if (empty($sel['id'])) {
@@ -412,15 +383,13 @@ class PedidoEstudiante extends Component
 
                 $origen = $sel['origen'] ?? 'comedor';
                 if ($origen === 'kiosco') {
-                    $pid = (int) $sel['id'];
-                    $idsKiosco[$pid] = true;
-                    $itemsKioscoSel[] = $sel;
+                    $cantidadesKiosco[(int) $sel['id']] = ($cantidadesKiosco[(int) $sel['id']] ?? 0) + 1;
                 } else {
                     $cantidadesComedor[(int) $sel['id']] = ($cantidadesComedor[(int) $sel['id']] ?? 0) + 1;
                 }
             }
 
-            if (empty($cantidadesComedor) && empty($itemsKioscoSel)) {
+            if (empty($cantidadesComedor) && empty($cantidadesKiosco)) {
                 $resultadoError = 'No se encontraron ítems válidos en tu pedido.';
                 return;
             }
@@ -429,8 +398,8 @@ class PedidoEstudiante extends Component
                 ? Insumo::whereIn('id', array_keys($cantidadesComedor))->lockForUpdate()->get()->keyBy('id')
                 : collect();
 
-            $kioscoDb = !empty($idsKiosco)
-                ? ProductoKiosco::where('activo', true)->whereIn('id', array_keys($idsKiosco))->lockForUpdate()->get()->keyBy('id')
+            $kioscoDb = !empty($cantidadesKiosco)
+                ? ProductoKiosco::where('activo', true)->whereIn('id', array_keys($cantidadesKiosco))->lockForUpdate()->get()->keyBy('id')
                 : collect();
 
             $totalCalculado = 0;
@@ -480,64 +449,30 @@ class PedidoEstudiante extends Component
                 return;
             }
 
-            // Validar stock por presentación o por producto base
-            $demandaPresentacion = [];
-            $demandaBase = [];
+            foreach ($cantidadesKiosco as $productoId => $cantSolicitada) {
+                $producto = $kioscoDb->get($productoId);
 
-            foreach ($itemsKioscoSel as $selK) {
-                $pid = (int) $selK['id'];
-                $pIdx = $selK['presentacion_idx'] ?? null;
-
-                if (!is_null($pIdx)) {
-                    $demandaPresentacion[$pid][(int) $pIdx] = ($demandaPresentacion[$pid][(int) $pIdx] ?? 0) + 1;
-                } else {
-                    $demandaBase[$pid] = ($demandaBase[$pid] ?? 0) + 1;
-                }
-            }
-
-            foreach ($demandaPresentacion as $pid => $porIndice) {
-                $producto = $kioscoDb->get($pid);
                 if (!$producto) {
                     $resultadoError = 'Uno de los productos del Kiosco seleccionados ya no está disponible.';
                     return;
                 }
-                $presArr = is_array($producto->presentaciones) ? $producto->presentaciones : [];
-                foreach ($porIndice as $idx => $cantPedida) {
-                    if (!isset($presArr[$idx])) {
-                        $resultadoError = 'La presentación seleccionada de "' . $producto->nombre . '" ya no existe.';
-                        return;
-                    }
-                    $stkPres = (int) ($presArr[$idx]['stock'] ?? 0);
-                    if ($stkPres < $cantPedida) {
-                        $medidaTxt = $presArr[$idx]['medida'] ?? 'presentación';
-                        $resultadoError = 'No hay suficiente stock para "' . $producto->nombre . ' (' . $medidaTxt . ')" (disponibles: ' . $stkPres . ').';
-                        return;
-                    }
-                }
-            }
 
-            foreach ($demandaBase as $pid => $cantPedida) {
-                $producto = $kioscoDb->get($pid);
-                if (!$producto) {
-                    $resultadoError = 'Uno de los productos del Kiosco seleccionados ya no está disponible.';
-                    return;
-                }
-                if ((int) $producto->stock < $cantPedida) {
+                if ((int) $producto->stock < $cantSolicitada) {
                     $resultadoError = 'No hay suficiente stock en Kiosco para "' . $producto->nombre . '" (disponibles: ' . $producto->stock . ').';
                     return;
                 }
-            }
 
-            foreach ($itemsKioscoSel as $selK) {
-                $producto = $kioscoDb->get((int) $selK['id']);
-                $precioUnitario = (float) ($selK['precio'] ?? ($producto->precio ?? 0));
+                $precioUnitario = (float) ($producto->precio ?? 0);
                 if ($precioUnitario <= 0) {
                     $resultadoError = 'El producto "' . $producto->nombre . '" no tiene un precio válido.';
                     return;
                 }
-                $totalCalculado += $precioUnitario;
-                $etiquetaNombre = (string) ($selK['nombre'] ?? $producto->nombre);
-                $nombresItems[] = $etiquetaNombre . ' (KIOSCO - ' . $producto->categoria . ')';
+
+                $totalCalculado += ($precioUnitario * $cantSolicitada);
+
+                for ($i = 0; $i < $cantSolicitada; $i++) {
+                    $nombresItems[] = $producto->nombre . ' (KIOSCO - ' . $producto->categoria . ')';
+                }
             }
 
             if ((float) $estudiante->saldo < $totalCalculado) {
@@ -553,18 +488,9 @@ class PedidoEstudiante extends Component
                 $insumo->decrement('cantidad', $cantSolicitada);
             }
 
-            foreach ($demandaPresentacion as $pid => $porIndice) {
-                $producto = $kioscoDb->get($pid);
-                $presArr = is_array($producto->presentaciones) ? $producto->presentaciones : [];
-                foreach ($porIndice as $idx => $cantPedida) {
-                    $presArr[$idx]['stock'] = max(0, (int) ($presArr[$idx]['stock'] ?? 0) - $cantPedida);
-                }
-                $producto->update(['presentaciones' => array_values($presArr)]);
-            }
-
-            foreach ($demandaBase as $pid => $cantPedida) {
-                $producto = $kioscoDb->get($pid);
-                $producto->decrement('stock', $cantPedida);
+            foreach ($cantidadesKiosco as $productoId => $cantSolicitada) {
+                $producto = $kioscoDb->get($productoId);
+                $producto->decrement('stock', $cantSolicitada);
             }
 
             Consumo::create([
@@ -584,7 +510,7 @@ class PedidoEstudiante extends Component
         }
 
         $this->dispatch('reproducir-voz');
-        $this->reset(['seleccionados', 'dni', 'saldoActual', 'nombreEstudiante', 'kioscoAbierto', 'presentacionSeleccionada']);
+        $this->reset(['seleccionados', 'dni', 'saldoActual', 'nombreEstudiante', 'kioscoAbierto']);
         $this->seccionVista = 'menu';
         session()->flash('exito', '¡Tu pedido fue enviado con éxito! Se descontó S/. ' . number_format($totalCobrado, 2) . ' de tu saldo.');
     }

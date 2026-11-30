@@ -187,8 +187,12 @@
                                 @if (!empty($presentacionesProd))
                                     <div class="mt-2.5 flex flex-wrap gap-1.5">
                                         @foreach ($presentacionesProd as $idx => $pres)
+                                            @php $stockPres = (int) ($pres['stock'] ?? 0); @endphp
                                             <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-mono text-slate-200">
-                                                <span>{{ $pres['medida'] }} · S/. {{ number_format((float) $pres['precio'], 2) }}</span>
+                                                <span>
+                                                    {{ $pres['medida'] }} · S/. {{ number_format((float) $pres['precio'], 2) }}
+                                                    <strong class="{{ $stockPres > 0 ? 'text-emerald-400' : 'text-rose-400' }}">(Stk: {{ $stockPres }})</strong>
+                                                </span>
                                                 <button type="button"
                                                         wire:click="iniciarEditarMedida({{ $prod->id }}, {{ $idx }})"
                                                         class="text-sky-400 hover:text-sky-300 font-bold cursor-pointer px-0.5"
@@ -205,17 +209,22 @@
                                 @if ($editandoMedidaProdId === $prod->id && !is_null($editandoMedidaIndice))
                                     <div class="mt-3 p-2.5 rounded-xl bg-slate-900 border border-sky-500/40 space-y-2">
                                         <p class="text-[11px] font-bold text-sky-300 uppercase">Editar medida</p>
-                                        <div class="grid grid-cols-2 gap-2">
+                                        <div class="grid grid-cols-3 gap-1.5">
                                             <input type="text"
                                                    wire:model="medidaEditTexto"
                                                    placeholder="Medida"
-                                                   class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-sky-500">
+                                                   class="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-sky-500">
                                             <input type="number"
                                                    step="0.10"
                                                    min="0.10"
                                                    wire:model="medidaEditPrecio"
-                                                   placeholder="Precio S/."
-                                                   class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-sky-500">
+                                                   placeholder="Precio"
+                                                   class="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-sky-500">
+                                            <input type="number"
+                                                   min="0"
+                                                   wire:model="medidaEditStock"
+                                                   placeholder="Stock"
+                                                   class="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-sky-500">
                                         </div>
                                         <div class="flex gap-2">
                                             <button type="button"
@@ -234,17 +243,22 @@
 
                                 @if ($productoEditandoPresentacion === $prod->id)
                                     <div class="mt-3 p-2.5 rounded-xl bg-slate-900 border border-amber-500/40 space-y-2">
-                                        <div class="grid grid-cols-2 gap-2">
+                                        <div class="grid grid-cols-3 gap-1.5">
                                             <input type="text"
                                                    wire:model="nuevaMedida.{{ $prod->id }}"
-                                                   placeholder="Ej. 500 ml, 3 L"
-                                                   class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500">
+                                                   placeholder="Ej. 3 L"
+                                                   class="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-500">
                                             <input type="number"
                                                    step="0.10"
                                                    min="0.10"
                                                    wire:model="nuevoPrecioPresentacion.{{ $prod->id }}"
-                                                   placeholder="Precio S/."
-                                                   class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-amber-500">
+                                                   placeholder="S/."
+                                                   class="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-amber-500">
+                                            <input type="number"
+                                                   min="0"
+                                                   wire:model="nuevoStockPresentacion.{{ $prod->id }}"
+                                                   placeholder="Stock"
+                                                   class="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-amber-500">
                                         </div>
                                         <button type="button"
                                                 wire:click="agregarPresentacion({{ $prod->id }})"

@@ -15,19 +15,21 @@ class GestionKiosco extends Component
     public string $precio = '';
     public int $stock = 10;
 
-    // Cantidad personalizada por ID de producto para reponer stock
+    // Cantidad personalizada por ID de producto para reponer stock base
     public array $cantidadAgregar = [];
 
-    // Presentaciones por ID de producto
+    // Presentaciones por ID de producto (agregar nueva)
     public ?int $productoEditandoPresentacion = null;
     public array $nuevaMedida = [];
     public array $nuevoPrecioPresentacion = [];
+    public array $nuevoStockPresentacion = [];
 
     // Editar medida existente: ['prodId' => ..., 'indice' => ...]
     public ?int $editandoMedidaProdId = null;
     public ?int $editandoMedidaIndice = null;
     public string $medidaEditTexto = '';
     public string $medidaEditPrecio = '';
+    public int $medidaEditStock = 0;
 
     // Editar producto completo
     public ?int $productoEditandoId = null;
@@ -147,6 +149,7 @@ class GestionKiosco extends Component
     {
         $medida = trim((string) ($this->nuevaMedida[$id] ?? ''));
         $precioOp = (float) ($this->nuevoPrecioPresentacion[$id] ?? 0);
+        $stockOp = (int) ($this->nuevoStockPresentacion[$id] ?? 0);
 
         if ($medida === '') {
             session()->flash('kiosco_ok', 'Escribe una medida (ej. 500 ml, 1 L o 3 L).');
@@ -155,6 +158,11 @@ class GestionKiosco extends Component
 
         if ($precioOp < 0.10) {
             session()->flash('kiosco_ok', 'Ingresa un precio válido mayor o igual a S/. 0.10 para la medida.');
+            return;
+        }
+
+        if ($stockOp < 0) {
+            session()->flash('kiosco_ok', 'El stock de la medida no puede ser menor a 0.');
             return;
         }
 
@@ -167,15 +175,17 @@ class GestionKiosco extends Component
         $lista[] = [
             'medida' => $medida,
             'precio' => round($precioOp, 2),
+            'stock'  => $stockOp,
         ];
 
         $producto->update(['presentaciones' => $lista]);
 
         $this->nuevaMedida[$id] = '';
         $this->nuevoPrecioPresentacion[$id] = '';
+        $this->nuevoStockPresentacion[$id] = 10;
         $this->productoEditandoPresentacion = null;
 
-        session()->flash('kiosco_ok', "Presentación {$medida} agregada a {$producto->nombre}.");
+        session()->flash('kiosco_ok', "Presentación {$medida} (Stock: {$stockOp}) agregada a {$producto->nombre}.");
     }
 
     public function iniciarEditarMedida(int $id, int $indice): void
@@ -193,6 +203,7 @@ class GestionKiosco extends Component
         $this->editandoMedidaIndice = $indice;
         $this->medidaEditTexto = (string) ($pres['medida'] ?? '');
         $this->medidaEditPrecio = number_format((float) ($pres['precio'] ?? 0), 2, '.', '');
+        $this->medidaEditStock = (int) ($pres['stock'] ?? 0);
     }
 
     public function cancelarEditarMedida(): void
@@ -201,6 +212,7 @@ class GestionKiosco extends Component
         $this->editandoMedidaIndice = null;
         $this->medidaEditTexto = '';
         $this->medidaEditPrecio = '';
+        $this->medidaEditStock = 0;
     }
 
     public function guardarEdicionMedida(): void
@@ -211,6 +223,7 @@ class GestionKiosco extends Component
 
         $medida = trim($this->medidaEditTexto);
         $precio = (float) $this->medidaEditPrecio;
+        $stock = (int) $this->medidaEditStock;
 
         if ($medida === '') {
             session()->flash('kiosco_ok', 'La medida no puede estar vacía.');
@@ -219,6 +232,11 @@ class GestionKiosco extends Component
 
         if ($precio < 0.10) {
             session()->flash('kiosco_ok', 'El precio de la medida debe ser mayor o igual a S/. 0.10.');
+            return;
+        }
+
+        if ($stock < 0) {
+            session()->flash('kiosco_ok', 'El stock de la medida no puede ser menor a 0.');
             return;
         }
 
@@ -231,6 +249,7 @@ class GestionKiosco extends Component
         $lista[$this->editandoMedidaIndice] = [
             'medida' => $medida,
             'precio' => round($precio, 2),
+            'stock'  => $stock,
         ];
 
         $producto->update(['presentaciones' => array_values($lista)]);
@@ -357,6 +376,9 @@ class GestionKiosco extends Component
             }
             if (!array_key_exists($prod->id, $this->nuevoPrecioPresentacion)) {
                 $this->nuevoPrecioPresentacion[$prod->id] = '';
+            }
+            if (!array_key_exists($prod->id, $this->nuevoStockPresentacion)) {
+                $this->nuevoStockPresentacion[$prod->id] = 10;
             }
         }
 

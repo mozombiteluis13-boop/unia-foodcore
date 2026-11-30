@@ -20,6 +20,8 @@ class GestionKiosco extends Component
 
     public array $categorias = ['Bebidas', 'Golosinas', 'Snacks', 'Galletas'];
 
+    private array $extensionesImagen = ['jpg', 'jpeg', 'png', 'webp'];
+
     protected function rules(): array
     {
         return [
@@ -93,6 +95,18 @@ class GestionKiosco extends Component
         }
     }
 
+    private function buscarImagenPorBase(string $baseNombre): ?string
+    {
+        foreach ($this->extensionesImagen as $ext) {
+            $ruta = "images/kiosco/{$baseNombre}.{$ext}";
+            if (file_exists(public_path($ruta))) {
+                return asset($ruta);
+            }
+        }
+
+        return null;
+    }
+
     public function obtenerImagenProducto(string $nombreProducto, string $categoria): string
     {
         $limpio = Str::of($nombreProducto)
@@ -101,15 +115,15 @@ class GestionKiosco extends Component
             ->replace([' ', '-', '_'], '')
             ->toString();
 
-        $rutaProducto = "images/kiosco/{$limpio}.jpg";
-        if (file_exists(public_path($rutaProducto))) {
-            return asset($rutaProducto);
+        $imagenProducto = $this->buscarImagenPorBase($limpio);
+        if ($imagenProducto !== null) {
+            return $imagenProducto;
         }
 
         $catSlug = Str::of($categoria)->ascii()->lower()->toString();
-        $rutaCategoria = "images/kiosco/{$catSlug}.jpg";
-        if (file_exists(public_path($rutaCategoria))) {
-            return asset($rutaCategoria);
+        $imagenCategoria = $this->buscarImagenPorBase($catSlug);
+        if ($imagenCategoria !== null) {
+            return $imagenCategoria;
         }
 
         return '';
@@ -142,8 +156,7 @@ class GestionKiosco extends Component
         $imagenesCategorias = [];
         foreach ($this->categorias as $cat) {
             $slug = Str::of($cat)->ascii()->lower()->toString();
-            $ruta = "images/kiosco/{$slug}.jpg";
-            $imagenesCategorias[$cat] = file_exists(public_path($ruta)) ? asset($ruta) : null;
+            $imagenesCategorias[$cat] = $this->buscarImagenPorBase($slug);
         }
 
         return view('livewire.gestion-kiosco', [

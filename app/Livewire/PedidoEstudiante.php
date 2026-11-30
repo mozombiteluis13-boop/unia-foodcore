@@ -41,7 +41,7 @@ class PedidoEstudiante extends Component
         $limpio = Str::of($nombreProducto)
             ->ascii()
             ->lower()
-            ->replace([' ', '-', '_'], '')
+            ->replaceMatches('/[^a-z0-9]/', '')
             ->toString();
 
         $imagenProducto = $this->buscarArchivoImagenKiosco($limpio);

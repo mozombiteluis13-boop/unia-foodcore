@@ -25,10 +25,39 @@ class Dashboard extends Component
         $this->comedorAbierto = cache('comedor_abierto', true);
     }
 
+    private function resetearStockNoVendido(): void
+    {
+        Insumo::where('cantidad', '>', 0)->update(['cantidad' => 0]);
+    }
+
+    private function sincronizarCierreAutomaticoMenu(): void
+    {
+        $ahora = Carbon::now('America/Lima');
+        $tramoActual = $ahora->format('Y-m-d') . ($ahora->hour >= 16 ? '-16h' : '-manana');
+        $ultimoTramo = cache('ultimo_tramo_reset_menu');
+
+        if ($ultimoTramo === null) {
+            if ($ahora->hour >= 16) {
+                $this->resetearStockNoVendido();
+            }
+            cache(['ultimo_tramo_reset_menu' => $tramoActual]);
+            return;
+        }
+
+        if ($ultimoTramo !== $tramoActual) {
+            $this->resetearStockNoVendido();
+            cache(['ultimo_tramo_reset_menu' => $tramoActual]);
+        }
+    }
+
     public function toggleEstadoComedor()
     {
         $this->comedorAbierto = !$this->comedorAbierto;
         cache(['comedor_abierto' => $this->comedorAbierto]);
+
+        if (!$this->comedorAbierto) {
+            $this->resetearStockNoVendido();
+        }
     }
 
     public function updatedDniRecarga($value)
@@ -163,6 +192,8 @@ class Dashboard extends Component
 
     public function render()
     {
+        $this->sincronizarCierreAutomaticoMenu();
+
         $reporteSemanal = $this->mostrarGananciasSemanales
             ? $this->calcularGananciasSemanales()
             : [

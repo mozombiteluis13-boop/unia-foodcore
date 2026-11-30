@@ -12,13 +12,15 @@ class ProductoKiosco extends Model
         'categoria',
         'nombre',
         'precio',
+        'presentaciones',
         'stock',
         'activo',
     ];
 
     protected $casts = [
-        'precio' => 'decimal:2',
-        'stock'  => 'integer',
-        'activo' => 'boolean',
+        'precio'         => 'decimal:2',
+        'presentaciones' => 'array',
+        'stock'          => 'integer',
+        'activo'         => 'boolean',
     ];
 }

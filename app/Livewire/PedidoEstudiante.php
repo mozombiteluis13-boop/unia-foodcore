@@ -21,6 +21,7 @@ class PedidoEstudiante extends Component
     public bool $kioscoAbierto = false; // Solo true cuando se presiona el botón Kiosco
     public string $categoriaKioscoActiva = 'Bebidas';
     public array $categoriasKiosco = ['Bebidas', 'Golosinas', 'Snacks', 'Galletas'];
+    public array $presentacionSeleccionada = [];
 
     private function buscarArchivoImagenKiosco(string $baseSinExtension): ?string
     {
@@ -184,6 +185,11 @@ class PedidoEstudiante extends Component
         }
     }
 
+    public function seleccionarPresentacionKiosco(int $productoId, int $indice): void
+    {
+        $this->presentacionSeleccionada[$productoId] = $indice;
+    }
+
     public function agregarItem($insumoId)
     {
         if (!$this->turnoPermitidoParaPedir()) {
@@ -219,7 +225,6 @@ class PedidoEstudiante extends Component
         $precioReal = (float) ($item->precio ?? 0);
         $categoriaItem = $item->categoria ?? $item->unidad ?? 'General';
 
-        // Si es extra, sí o sí debe tener precio mayor a 0
         if ($esExtraItem && $precioReal <= 0) {
             session()->flash('error', 'Este ítem extra no tiene un precio válido configurado.');
             return;
@@ -233,13 +238,11 @@ class PedidoEstudiante extends Component
             (string) $item->nombre
         );
 
-        // Bloqueo: bebida o postre gratis del menú requiere haber elegido primero el Menú
         if ($esAcompanamientoGratis && !$this->tieneMenuPrincipalSeleccionado()) {
             session()->flash('error', '🔒 Primero debes seleccionar tu Menú (Plato de Fondo) para poder elegir tu bebida o postre incluido.');
             return;
         }
 
-        // Evita exceder el stock real contando cuántas veces ya lo puso en su carrito
         $vecesEnCarrito = collect($this->seleccionados)
             ->filter(fn ($sel) => ($sel['origen'] ?? 'comedor') === 'comedor' && (int) ($sel['id'] ?? 0) === (int) $item->id)
             ->count();
@@ -296,7 +299,15 @@ class PedidoEstudiante extends Component
             return;
         }
 
-        $precioReal = (float) ($producto->precio ?? 0);
+        $presentaciones = is_array($producto->presentaciones) ? $producto->presentaciones : [];
+        $idxElegido = $this->presentacionSeleccionada[$producto->id] ?? null;
+        $opcion = (!is_null($idxElegido) && isset($presentaciones[$idxElegido])) ? $presentaciones[$idxElegido] : null;
+
+        $precioReal = $opcion ? (float) ($opcion['precio'] ?? 0) : (float) ($producto->precio ?? 0);
+        $nombreMostrado = $opcion
+            ? ($producto->nombre . ' (' . $opcion['medida'] . ')')
+            : $producto->nombre;
+
         if ($precioReal <= 0) {
             session()->flash('error', 'Este producto del Kiosco no tiene un precio válido configurado.');
             return;
@@ -314,14 +325,14 @@ class PedidoEstudiante extends Component
         $this->seleccionados[] = [
             'origen'    => 'kiosco',
             'id'        => $producto->id,
-            'nombre'    => $producto->nombre,
+            'nombre'    => $nombreMostrado,
             'categoria' => 'KIOSCO - ' . strtoupper($producto->categoria),
             'unidad'    => $producto->categoria,
             'es_extra'  => false,
             'precio'    => $precioReal,
         ];
 
-        session()->flash('mensaje', '¡' . $producto->nombre . ' (Kiosco) agregado a tu selección!');
+        session()->flash('mensaje', '¡' . $nombreMostrado . ' (Kiosco) agregado a tu selección!');
     }
 
     public function quitarItem($index)
@@ -330,7 +341,6 @@ class PedidoEstudiante extends Component
         unset($this->seleccionados[$index]);
         $this->seleccionados = array_values($this->seleccionados);
 
-        // Si quitó su Menú y ya no queda ningún otro plato de fondo del menú, retira también bebida/postre gratis
         if (!empty($itemQuitado['es_plato_menu']) && !$this->tieneMenuPrincipalSeleccionado()) {
             $antes = count($this->seleccionados);
             $this->seleccionados = array_values(array_filter(
@@ -378,6 +388,7 @@ class PedidoEstudiante extends Component
             }
 
             $cantidadesComedor = [];
+            $itemsKioscoSel = [];
             $cantidadesKiosco = [];
 
             foreach ($this->seleccionados as $sel) {
@@ -387,7 +398,9 @@ class PedidoEstudiante extends Component
 
                 $origen = $sel['origen'] ?? 'comedor';
                 if ($origen === 'kiosco') {
-                    $cantidadesKiosco[(int) $sel['id']] = ($cantidadesKiosco[(int) $sel['id']] ?? 0) + 1;
+                    $pid = (int) $sel['id'];
+                    $cantidadesKiosco[$pid] = ($cantidadesKiosco[$pid] ?? 0) + 1;
+                    $itemsKioscoSel[] = $sel;
                 } else {
                     $cantidadesComedor[(int) $sel['id']] = ($cantidadesComedor[(int) $sel['id']] ?? 0) + 1;
                 }
@@ -428,7 +441,6 @@ class PedidoEstudiante extends Component
                 $precioUnitario = (float) ($insumo->precio ?? 0);
                 $categoriaDb = (string) ($insumo->categoria ?? $insumo->unidad ?? 'General');
 
-                // Blindaje: un ítem extra siempre debe cobrar su precio real > 0
                 if ($esExtraItem && $precioUnitario <= 0) {
                     $resultadoError = 'El extra "' . $insumo->nombre . '" no tiene precio asignado y no puede procesarse sin cobro.';
                     return;
@@ -456,28 +468,26 @@ class PedidoEstudiante extends Component
 
             foreach ($cantidadesKiosco as $productoId => $cantSolicitada) {
                 $producto = $kioscoDb->get($productoId);
-
                 if (!$producto) {
                     $resultadoError = 'Uno de los productos del Kiosco seleccionados ya no está disponible.';
                     return;
                 }
-
                 if ((int) $producto->stock < $cantSolicitada) {
                     $resultadoError = 'No hay suficiente stock en Kiosco para "' . $producto->nombre . '" (disponibles: ' . $producto->stock . ').';
                     return;
                 }
+            }
 
-                $precioUnitario = (float) ($producto->precio ?? 0);
+            foreach ($itemsKioscoSel as $selK) {
+                $producto = $kioscoDb->get((int) $selK['id']);
+                $precioUnitario = (float) ($selK['precio'] ?? ($producto->precio ?? 0));
                 if ($precioUnitario <= 0) {
                     $resultadoError = 'El producto "' . $producto->nombre . '" no tiene un precio válido.';
                     return;
                 }
-
-                $totalCalculado += ($precioUnitario * $cantSolicitada);
-
-                for ($i = 0; $i < $cantSolicitada; $i++) {
-                    $nombresItems[] = $producto->nombre . ' (KIOSCO - ' . $producto->categoria . ')';
-                }
+                $totalCalculado += $precioUnitario;
+                $etiquetaNombre = (string) ($selK['nombre'] ?? $producto->nombre);
+                $nombresItems[] = $etiquetaNombre . ' (KIOSCO - ' . $producto->categoria . ')';
             }
 
             if ((float) $estudiante->saldo < $totalCalculado) {
@@ -485,7 +495,6 @@ class PedidoEstudiante extends Component
                 return;
             }
 
-            // Descontar saldo y stock de forma segura
             $estudiante->saldo = (float) $estudiante->saldo - $totalCalculado;
             $estudiante->save();
 
@@ -516,7 +525,7 @@ class PedidoEstudiante extends Component
         }
 
         $this->dispatch('reproducir-voz');
-        $this->reset(['seleccionados', 'dni', 'saldoActual', 'nombreEstudiante', 'kioscoAbierto']);
+        $this->reset(['seleccionados', 'dni', 'saldoActual', 'nombreEstudiante', 'kioscoAbierto', 'presentacionSeleccionada']);
         $this->seccionVista = 'menu';
         session()->flash('exito', '¡Tu pedido fue enviado con éxito! Se descontó S/. ' . number_format($totalCobrado, 2) . ' de tu saldo.');
     }

@@ -22,6 +22,9 @@ class GestionKiosco extends Component
     public array $nuevoPrecioPresentacion = [];
     public array $nuevoStockPresentacion = [];
 
+    public ?int $medidaSeleccionadaProdId = null;
+    public ?int $medidaSeleccionadaIndice = null;
+
     public ?int $editandoMedidaProdId = null;
     public ?int $editandoMedidaIndice = null;
     public string $medidaEditTexto = '';
@@ -46,6 +49,12 @@ class GestionKiosco extends Component
             'precio'    => ['required', 'numeric', 'min:0.10'],
             'stock'     => ['required', 'integer', 'min:0'],
         ];
+    }
+
+    private function limpiarSeleccionMedida(): void
+    {
+        $this->medidaSeleccionadaProdId = null;
+        $this->medidaSeleccionadaIndice = null;
     }
 
     private function cerrarFormulariosEdicion(): void
@@ -81,11 +90,29 @@ class GestionKiosco extends Component
         return null;
     }
 
+    public function seleccionarMedida(int $productoId, int $indice): void
+    {
+        $producto = ProductoKiosco::find($productoId);
+        if (!$producto || !is_array($producto->presentaciones) || !array_key_exists($indice, $producto->presentaciones)) {
+            return;
+        }
+
+        if ($this->medidaSeleccionadaProdId === $productoId && $this->medidaSeleccionadaIndice === $indice) {
+            $this->limpiarSeleccionMedida();
+            return;
+        }
+
+        $this->cerrarFormulariosEdicion();
+        $this->medidaSeleccionadaProdId = $productoId;
+        $this->medidaSeleccionadaIndice = $indice;
+    }
+
     public function seleccionarCategoria(string $cat): void
     {
         if (in_array($cat, $this->categorias, true)) {
             $this->categoriaActiva = $cat;
             $this->categoria = $cat;
+            $this->limpiarSeleccionMedida();
             $this->cerrarFormulariosEdicion();
         }
     }
@@ -107,6 +134,7 @@ class GestionKiosco extends Component
         $this->reset(['nombre', 'precio']);
         $this->stock = 10;
         $this->categoria = $this->categoriaActiva;
+        $this->limpiarSeleccionMedida();
         $this->cerrarFormulariosEdicion();
 
         session()->flash('kiosco_ok', 'Producto agregado al Kiosco correctamente.');
@@ -114,6 +142,11 @@ class GestionKiosco extends Component
 
     public function abrirEditarProducto(int $id): void
     {
+        if ($this->medidaSeleccionadaProdId === $id && !is_null($this->medidaSeleccionadaIndice)) {
+            $this->iniciarEditarMedida($id, $this->medidaSeleccionadaIndice);
+            return;
+        }
+
         $producto = ProductoKiosco::find($id);
         if (!$producto) {
             return;
@@ -274,6 +307,7 @@ class GestionKiosco extends Component
         $nombreProd = $producto->nombre;
 
         $this->cancelarEditarMedida();
+        $this->limpiarSeleccionMedida();
         session()->flash('kiosco_ok', "Medida {$medida} actualizada en {$nombreProd}.");
     }
 
@@ -289,6 +323,7 @@ class GestionKiosco extends Component
             return;
         }
 
+        $medidaBorrada = (string) ($lista[$indice]['medida'] ?? '');
         unset($lista[$indice]);
         $producto->update(['presentaciones' => array_values($lista)]);
 
@@ -296,7 +331,11 @@ class GestionKiosco extends Component
             $this->cancelarEditarMedida();
         }
 
-        session()->flash('kiosco_ok', "Presentación eliminada de {$producto->nombre}.");
+        if ($this->medidaSeleccionadaProdId === $id && $this->medidaSeleccionadaIndice === $indice) {
+            $this->limpiarSeleccionMedida();
+        }
+
+        session()->flash('kiosco_ok', "Presentación {$medidaBorrada} eliminada de {$producto->nombre}.");
     }
 
     public function sumarStock(int $id, int $cantidad = 5): void
@@ -327,10 +366,18 @@ class GestionKiosco extends Component
 
     public function eliminarProducto(int $id): void
     {
+        if ($this->medidaSeleccionadaProdId === $id && !is_null($this->medidaSeleccionadaIndice)) {
+            $this->quitarPresentacion($id, $this->medidaSeleccionadaIndice);
+            return;
+        }
+
         $producto = ProductoKiosco::find($id);
         if ($producto) {
             if ($this->productoEditandoId === $id || $this->editandoMedidaProdId === $id || $this->productoEditandoPresentacion === $id) {
                 $this->cerrarFormulariosEdicion();
+            }
+            if ($this->medidaSeleccionadaProdId === $id) {
+                $this->limpiarSeleccionMedida();
             }
             $producto->delete();
             session()->flash('kiosco_ok', 'Producto eliminado del Kiosco.');

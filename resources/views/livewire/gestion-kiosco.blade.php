@@ -151,6 +151,10 @@
                     @foreach ($productos as $prod)
                         @php
                             $presentacionesProd = is_array($prod->presentaciones) ? $prod->presentaciones : [];
+                            $tieneMedidas = count($presentacionesProd) > 0;
+                            $stockMostrado = $tieneMedidas
+                                ? collect($presentacionesProd)->sum(fn ($m) => (int) ($m['stock'] ?? 0))
+                                : (int) $prod->stock;
                         @endphp
                         <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between gap-4 hover:border-amber-500/40 transition">
                             <div>
@@ -166,8 +170,8 @@
                                     <span class="text-[11px] font-mono uppercase text-amber-400 bg-amber-500/10 px-2.5 py-0.5 rounded-lg">
                                         {{ $prod->categoria }}
                                     </span>
-                                    <span class="text-xs font-mono font-bold {{ $prod->stock > 0 ? 'text-emerald-400' : 'text-rose-400' }}">
-                                        Stock: {{ $prod->stock }}
+                                    <span class="text-xs font-mono font-bold {{ $stockMostrado > 0 ? 'text-emerald-400' : 'text-rose-400' }}">
+                                        Stock: {{ $stockMostrado }}
                                     </span>
                                 </div>
 
@@ -184,24 +188,21 @@
                                     S/. {{ number_format((float) $prod->precio, 2) }}
                                 </p>
 
-                                @if (!empty($presentacionesProd))
+                                @if ($tieneMedidas)
                                     <div class="mt-2.5 flex flex-wrap gap-1.5">
                                         @foreach ($presentacionesProd as $idx => $pres)
-                                            @php $stockPres = (int) ($pres['stock'] ?? 0); @endphp
-                                            <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-mono text-slate-200">
+                                            @php
+                                                $stockPres = (int) ($pres['stock'] ?? 0);
+                                                $seleccionada = ($medidaSeleccionadaProdId === $prod->id && $medidaSeleccionadaIndice === $idx);
+                                            @endphp
+                                            <button type="button"
+                                                    wire:click="seleccionarMedida({{ $prod->id }}, {{ $idx }})"
+                                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-mono transition cursor-pointer {{ $seleccionada ? 'bg-sky-500/20 border-sky-400 text-white font-bold' : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-slate-500' }}">
                                                 <span>
                                                     {{ $pres['medida'] }} · S/. {{ number_format((float) $pres['precio'], 2) }}
                                                     <strong class="{{ $stockPres > 0 ? 'text-emerald-400' : 'text-rose-400' }}">(Stk: {{ $stockPres }})</strong>
                                                 </span>
-                                                <button type="button"
-                                                        wire:click="iniciarEditarMedida({{ $prod->id }}, {{ $idx }})"
-                                                        class="text-sky-400 hover:text-sky-300 font-bold cursor-pointer px-0.5"
-                                                        title="Editar medida">✎</button>
-                                                <button type="button"
-                                                        wire:click="quitarPresentacion({{ $prod->id }}, {{ $idx }})"
-                                                        class="text-rose-400 hover:text-rose-300 font-bold cursor-pointer px-0.5"
-                                                        title="Quitar medida">×</button>
-                                            </span>
+                                            </button>
                                         @endforeach
                                     </div>
                                 @endif

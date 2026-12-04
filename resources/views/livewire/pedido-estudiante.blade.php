@@ -519,13 +519,15 @@
                                     🗺️ Marca tu ubicación en el mapa de la UNIA:
                                 </label>
                                 <button type="button"
-                                        onclick="uniaUsarMiUbicacion()"
+                                        onclick="window.__uniaMapaDelivery && window.__uniaMapaDelivery.usarUbicacion()"
                                         class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-[11px] font-black uppercase cursor-pointer">
                                     📍 Usar mi ubicación
                                 </button>
                             </div>
 
-                            <div id="mapa-estudiante-unia" class="w-full h-64 rounded-xl border border-amber-300 bg-amber-100/40 z-10"></div>
+                            <div id="mapa-estudiante-unia"
+                                 style="width: 100%; height: 260px; min-height: 260px;"
+                                 class="rounded-xl border border-amber-300 bg-slate-100 relative z-10"></div>
 
                             <p id="estado-mapa-unia" class="text-[11px] font-bold text-amber-800">
                                 Toca el mapa o presiona "Usar mi ubicación" para marcar tu punto dentro de la UNIA.
@@ -547,57 +549,67 @@
                         </div>
 
                         <script>
-                            (function () {
-                                const uniaCentro = [-8.3565, -74.5685];
-                                let mapaEst = null;
-                                let marcadorEst = null;
+                            if (!window.__uniaMapaDelivery) {
+                                window.__uniaMapaDelivery = (function () {
+                                    const uniaCentro = [-8.3565, -74.5685];
+                                    let mapaEst = null;
+                                    let marcadorEst = null;
 
-                                function actualizarEstado(lat, lng) {
-                                    const msg = document.getElementById('estado-mapa-unia');
-                                    if (msg) {
-                                        msg.textContent = '📍 Punto marcado: ' + lat.toFixed(6) + ', ' + lng.toFixed(6);
-                                    }
-                                }
-
-                                function ponerPin(lat, lng, texto) {
-                                    if (!mapaEst) return;
-
-                                    if (marcadorEst) {
-                                        marcadorEst.setLatLng([lat, lng]);
-                                    } else {
-                                        marcadorEst = L.marker([lat, lng], { draggable: true }).addTo(mapaEst);
-                                        marcadorEst.on('dragend', function () {
-                                            const pos = marcadorEst.getLatLng();
-                                            actualizarEstado(pos.lat, pos.lng);
-                                            @this.call('establecerUbicacionMapa', pos.lat, pos.lng, 'Punto ajustado en UNIA');
-                                        });
+                                    function setEstado(texto) {
+                                        const msg = document.getElementById('estado-mapa-unia');
+                                        if (msg) msg.textContent = texto;
                                     }
 
-                                    actualizarEstado(lat, lng);
-                                    @this.call('establecerUbicacionMapa', lat, lng, texto);
-                                }
-
-                                function montarMapa() {
-                                    const el = document.getElementById('mapa-estudiante-unia');
-                                    if (!el) return;
-
-                                    if (typeof L === 'undefined') {
-                                        setTimeout(montarMapa, 150);
-                                        return;
+                                    function enviarCoordenadas(lat, lng, texto) {
+                                        if (!window.Livewire || typeof window.Livewire.find !== 'function') return;
+                                        const bloque = document.getElementById('bloque-mapa-unia');
+                                        const root = bloque ? bloque.closest('[wire\\:id]') : null;
+                                        if (!root) return;
+                                        const comp = window.Livewire.find(root.getAttribute('wire:id'));
+                                        if (comp && typeof comp.call === 'function') {
+                                            comp.call('establecerUbicacionMapa', lat, lng, texto);
+                                        }
                                     }
 
-                                    if (!mapaEst) {
-                                        mapaEst = L.map('mapa-estudiante-unia', {
+                                    function ponerPin(lat, lng, texto) {
+                                        if (!mapaEst || typeof window.L === 'undefined') return;
+
+                                        if (marcadorEst) {
+                                            marcadorEst.setLatLng([lat, lng]);
+                                        } else {
+                                            marcadorEst = window.L.marker([lat, lng], { draggable: true }).addTo(mapaEst);
+                                            marcadorEst.on('dragend', function () {
+                                                const pos = marcadorEst.getLatLng();
+                                                setEstado('📍 Punto marcado: ' + pos.lat.toFixed(6) + ', ' + pos.lng.toFixed(6));
+                                                enviarCoordenadas(pos.lat, pos.lng, 'Punto ajustado en UNIA');
+                                            });
+                                        }
+
+                                        setEstado('📍 Punto marcado: ' + lat.toFixed(6) + ', ' + lng.toFixed(6));
+                                        enviarCoordenadas(lat, lng, texto);
+                                    }
+
+                                    function crearMapa() {
+                                        const el = document.getElementById('mapa-estudiante-unia');
+                                        if (!el || typeof window.L === 'undefined') return;
+
+                                        if (mapaEst) {
+                                            mapaEst.remove();
+                                            mapaEst = null;
+                                            marcadorEst = null;
+                                        }
+
+                                        mapaEst = window.L.map(el, {
                                             center: uniaCentro,
                                             zoom: 17
                                         });
 
-                                        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                                        window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                                             maxZoom: 19,
                                             attribution: '&copy; OpenStreetMap'
                                         }).addTo(mapaEst);
 
-                                        L.circle(uniaCentro, {
+                                        window.L.circle(uniaCentro, {
                                             radius: 450,
                                             color: '#d97706',
                                             fillColor: '#f59e0b',
@@ -607,40 +619,81 @@
                                         mapaEst.on('click', function (e) {
                                             ponerPin(e.latlng.lat, e.latlng.lng, 'Punto seleccionado en UNIA');
                                         });
+
+                                        setTimeout(function () {
+                                            if (mapaEst) mapaEst.invalidateSize(true);
+                                        }, 150);
                                     }
 
-                                    setTimeout(function () {
-                                        if (mapaEst) mapaEst.invalidateSize();
-                                    }, 120);
-                                }
+                                    function cargarLeaflet() {
+                                        const el = document.getElementById('mapa-estudiante-unia');
+                                        if (!el) return;
 
-                                window.uniaUsarMiUbicacion = function () {
-                                    const msg = document.getElementById('estado-mapa-unia');
-                                    if (!navigator.geolocation) {
-                                        if (msg) msg.textContent = '⚠️ Tu navegador no soporta geolocalización.';
-                                        return;
-                                    }
-
-                                    if (msg) msg.textContent = '⏳ Obteniendo tu ubicación actual...';
-
-                                    navigator.geolocation.getCurrentPosition(
-                                        function (pos) {
-                                            const lat = pos.coords.latitude;
-                                            const lng = pos.coords.longitude;
-                                            if (mapaEst) {
-                                                mapaEst.setView([lat, lng], 18);
-                                                mapaEst.invalidateSize();
-                                            }
-                                            ponerPin(lat, lng, 'Mi ubicación actual en UNIA');
-                                        },
-                                        function () {
-                                            if (msg) msg.textContent = '⚠️ No se pudo obtener tu GPS. Toca el mapa directamente para marcar tu punto.';
+                                        if (typeof window.L !== 'undefined') {
+                                            crearMapa();
+                                            return;
                                         }
-                                    );
-                                };
 
-                                montarMapa();
-                            })();
+                                        if (!document.getElementById('unia-leaflet-css')) {
+                                            const link = document.createElement('link');
+                                            link.id = 'unia-leaflet-css';
+                                            link.rel = 'stylesheet';
+                                            link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+                                            document.head.appendChild(link);
+                                        }
+
+                                        let script = document.getElementById('unia-leaflet-js');
+                                        if (!script) {
+                                            script = document.createElement('script');
+                                            script.id = 'unia-leaflet-js';
+                                            script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+                                            script.onload = crearMapa;
+                                            script.onerror = function () {
+                                                setEstado('⚠️ No se pudo cargar el mapa desde internet.');
+                                            };
+                                            document.body.appendChild(script);
+                                        } else {
+                                            script.addEventListener('load', crearMapa, { once: true });
+                                        }
+                                    }
+
+                                    function usarUbicacion() {
+                                        cargarLeaflet();
+
+                                        if (!navigator.geolocation) {
+                                            setEstado('⚠️ Tu navegador no soporta geolocalización.');
+                                            return;
+                                        }
+
+                                        setEstado('⏳ Obteniendo tu ubicación actual...');
+                                        navigator.geolocation.getCurrentPosition(
+                                            function (pos) {
+                                                const lat = pos.coords.latitude;
+                                                const lng = pos.coords.longitude;
+                                                if (mapaEst) {
+                                                    mapaEst.setView([lat, lng], 18);
+                                                    mapaEst.invalidateSize(true);
+                                                }
+                                                ponerPin(lat, lng, 'Mi ubicación actual en UNIA');
+                                            },
+                                            function () {
+                                                setEstado('⚠️ No se pudo obtener tu GPS. Toca el mapa directamente para marcar tu punto.');
+                                            }
+                                        );
+                                    }
+
+                                    return {
+                                        montar: cargarLeaflet,
+                                        usarUbicacion: usarUbicacion
+                                    };
+                                })();
+                            }
+
+                            setTimeout(function () {
+                                if (window.__uniaMapaDelivery) {
+                                    window.__uniaMapaDelivery.montar();
+                                }
+                            }, 120);
                         </script>
                     @else
                         <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl px-4 py-3 text-xs font-bold text-emerald-900">

@@ -162,9 +162,11 @@
                                             $latRaw = is_numeric($c->latitud ?? null) ? (float) $c->latitud : -8.3565;
                                             $lngRaw = is_numeric($c->longitud ?? null) ? (float) $c->longitud : -74.5685;
 
+                                            // Asegura signo negativo en Pucallpa / Perú
                                             $latDest = -abs($latRaw);
                                             $lngDest = -abs($lngRaw);
 
+                                            // Punto de partida distinto para evitar origen = destino
                                             $latOrig = -8.3582;
                                             $lngOrig = -74.5655;
 
@@ -183,7 +185,7 @@
                                                 🛵 Delivery UNIA
                                             </span>
                                             <p class="text-[11px] font-semibold text-slate-200">
-                                                {{ $ubicacionUnia !== '' ? $ubicacionUnia : 'Sin descripción de ubicación' }}
+                                                {{ $ubicacionUnia !== '' ? $ubicacionUnia : 'Ubicación del estudiante' }}
                                             </p>
                                             @if($tieneCoords)
                                                 <p class="text-[10px] font-mono text-slate-400">
@@ -193,7 +195,7 @@
                                                    target="_blank"
                                                    rel="noopener noreferrer"
                                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 text-[10px] font-extrabold uppercase transition">
-                                                    🧭 Cómo llegar / Ver ruta
+                                                    🧭 Ver dónde está y cómo ir
                                                 </a>
                                             @else
                                                 <p class="text-[10px] font-semibold text-amber-400/80">

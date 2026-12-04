@@ -142,7 +142,6 @@
                             @php
                                 $modalidad = ($c->modalidad_entrega ?? 'comedor') === 'delivery' ? 'delivery' : 'comedor';
                                 $ubicacionUnia = trim((string) ($c->ubicacion_unia ?? ''));
-                                $tieneCoords = is_numeric($c->latitud ?? null) && is_numeric($c->longitud ?? null);
                             @endphp
                             <tr class="hover:bg-slate-800/40 transition">
                                 <td class="p-4 font-mono font-bold text-amber-400">
@@ -158,50 +157,13 @@
                                 </td>
                                 <td class="p-4">
                                     @if($modalidad === 'delivery')
-                                        @php
-                                            $latRaw = is_numeric($c->latitud ?? null) ? (float) $c->latitud : -8.3565;
-                                            $lngRaw = is_numeric($c->longitud ?? null) ? (float) $c->longitud : -74.5685;
-
-                                            // Asegura signo negativo en Pucallpa / Perú
-                                            $latDest = -abs($latRaw);
-                                            $lngDest = -abs($lngRaw);
-
-                                            // Punto de partida distinto para evitar origen = destino
-                                            $latOrig = -8.3582;
-                                            $lngOrig = -74.5655;
-
-                                            if (round($latOrig, 6) === round($latDest, 6) && round($lngOrig, 6) === round($lngDest, 6)) {
-                                                $latOrig = -8.3550;
-                                                $lngOrig = -74.5700;
-                                            }
-
-                                            $urlRuta = 'https://www.google.com/maps/dir/?api=1'
-                                                . '&origin=' . number_format($latOrig, 6, '.', '') . ',' . number_format($lngOrig, 6, '.', '')
-                                                . '&destination=' . number_format($latDest, 6, '.', '') . ',' . number_format($lngDest, 6, '.', '')
-                                                . '&travelmode=driving';
-                                        @endphp
-                                        <div class="space-y-1.5">
+                                        <div class="space-y-1">
                                             <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300">
                                                 🛵 Delivery UNIA
                                             </span>
                                             <p class="text-[11px] font-semibold text-slate-200">
-                                                {{ $ubicacionUnia !== '' ? $ubicacionUnia : 'Ubicación del estudiante' }}
+                                                {{ $ubicacionUnia !== '' ? $ubicacionUnia : 'Sin descripción' }}
                                             </p>
-                                            @if($tieneCoords)
-                                                <p class="text-[10px] font-mono text-slate-400">
-                                                    📍 {{ number_format($latDest, 6, '.', '') }}, {{ number_format($lngDest, 6, '.', '') }}
-                                                </p>
-                                                <a href="{{ $urlRuta }}"
-                                                   target="_blank"
-                                                   rel="noopener noreferrer"
-                                                   class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 text-[10px] font-extrabold uppercase transition">
-                                                    🧭 Ver dónde está y cómo ir
-                                                </a>
-                                            @else
-                                                <p class="text-[10px] font-semibold text-amber-400/80">
-                                                    Sin coordenadas registradas
-                                                </p>
-                                            @endif
                                         </div>
                                     @else
                                         <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">

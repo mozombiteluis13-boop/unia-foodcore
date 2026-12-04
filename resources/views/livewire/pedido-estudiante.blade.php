@@ -3,8 +3,6 @@
 
     @php
         $sistemaAbierto = (bool) ($comedorAbierto ?? cache('comedor_abierto', true));
-        $latMapa = is_numeric($latitudEntrega ?? null) ? (float) $latitudEntrega : -8.3565;
-        $lngMapa = is_numeric($longitudEntrega ?? null) ? (float) $longitudEntrega : -74.5685;
     @endphp
 
     <!-- ENCABEZADO Y SALDO -->
@@ -513,65 +511,17 @@
                     </div>
 
                     @if($modalidadEntrega === 'delivery')
-                        <div id="bloque-mapa-unia"
-                             class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-3">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <label class="block text-xs font-extrabold text-amber-950 uppercase">
-                                    🗺️ Mapa de la UNIA (Google Maps):
-                                </label>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <button type="button"
-                                            wire:click="establecerUbicacionMapa(-8.3565, -74.5685, 'Campus UNIA - Centro / Comedor')"
-                                            class="px-2.5 py-1.5 bg-white hover:bg-amber-100 text-amber-950 border border-amber-300 rounded-xl text-[11px] font-bold cursor-pointer">
-                                        🏫 Centro UNIA
-                                    </button>
-                                    <button type="button"
-                                            onclick="(function(){
-                                                if (!navigator.geolocation) return;
-                                                navigator.geolocation.getCurrentPosition(function(pos){
-                                                    const root = document.getElementById('bloque-mapa-unia')?.closest('[wire\\:id]');
-                                                    const comp = root && window.Livewire ? window.Livewire.find(root.getAttribute('wire:id')) : null;
-                                                    if (comp) comp.call('establecerUbicacionMapa', pos.coords.latitude, pos.coords.longitude, 'Mi ubicación actual en UNIA');
-                                                });
-                                            })()"
-                                            class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-[11px] font-black uppercase cursor-pointer">
-                                        📍 Usar mi ubicación
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div class="w-full h-72 rounded-xl border border-amber-300 overflow-hidden bg-slate-100">
-                                <iframe id="iframe-google-unia"
-                                        src="https://maps.google.com/maps?q={{ $latMapa }},{{ $lngMapa }}&hl=es&z=17&output=embed"
-                                        class="w-full h-full border-0"
-                                        loading="lazy"
-                                        referrerpolicy="no-referrer-when-downgrade"></iframe>
-                            </div>
-
-                            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-amber-900">
-                                <span>
-                                    📍 Coordenadas: {{ number_format($latMapa, 6) }}, {{ number_format($lngMapa, 6) }}
-                                </span>
-                                <a href="https://www.google.com/maps/search/?api=1&query={{ $latMapa }},{{ $lngMapa }}"
-                                   target="_blank"
-                                   rel="noopener"
-                                   class="underline font-extrabold text-amber-950 hover:text-amber-700">
-                                    Abrir en Google Maps ↗
-                                </a>
-                            </div>
-                        </div>
-
-                        <div>
+                        <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4">
                             <label class="block text-xs font-extrabold text-gray-700 uppercase mb-1.5">
-                                🏫 Descripción de tu ubicación dentro de la UNIA:
+                                🏫 Descripción de tu ubicación dentro de la UNIA (opcional):
                             </label>
                             <input type="text"
                                    wire:model.live="ubicacionUnia"
                                    maxlength="200"
-                                   placeholder="Ej. Pabellón de Aulas 2do piso, aula 204 / Biblioteca / Residencia..."
-                                   class="w-full border rounded-xl p-3 text-sm font-semibold border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none bg-amber-50/40 focus:bg-white">
+                                   placeholder="Ej. Pabellón A, Biblioteca, Laboratorio, Aula 204..."
+                                   class="w-full border rounded-xl p-3 text-sm font-semibold border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none bg-white">
                             <p class="text-[11px] font-bold text-amber-800 mt-1.5">
-                                Solo entregas dentro del campus de la UNIA. Usa tu ubicación o escribe exactamente en qué pabellón, aula o área te encuentras.
+                                Solo entregas dentro del campus de la UNIA. Escribe en qué pabellón, aula o área te encuentras.
                             </p>
                         </div>
                     @else

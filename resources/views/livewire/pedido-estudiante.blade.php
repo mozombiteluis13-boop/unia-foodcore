@@ -3,6 +3,8 @@
 
     @php
         $sistemaAbierto = (bool) ($comedorAbierto ?? cache('comedor_abierto', true));
+        $latMapa = is_numeric($latitudEntrega ?? null) ? (float) $latitudEntrega : -8.3565;
+        $lngMapa = is_numeric($longitudEntrega ?? null) ? (float) $longitudEntrega : -74.5685;
     @endphp
 
     <!-- ENCABEZADO Y SALDO -->
@@ -512,28 +514,51 @@
 
                     @if($modalidadEntrega === 'delivery')
                         <div id="bloque-mapa-unia"
-                             wire:ignore
                              class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-3">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <label class="block text-xs font-extrabold text-amber-950 uppercase">
-                                    🗺️ Marca tu ubicación en el mapa de la UNIA:
+                                    🗺️ Mapa de la UNIA (Google Maps):
                                 </label>
-                                <button type="button"
-                                        onclick="window.__uniaMapaCanvas && window.__uniaMapaCanvas.usarUbicacion()"
-                                        class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-[11px] font-black uppercase cursor-pointer">
-                                    📍 Usar mi ubicación
-                                </button>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button"
+                                            wire:click="establecerUbicacionMapa(-8.3565, -74.5685, 'Campus UNIA - Centro / Comedor')"
+                                            class="px-2.5 py-1.5 bg-white hover:bg-amber-100 text-amber-950 border border-amber-300 rounded-xl text-[11px] font-bold cursor-pointer">
+                                        🏫 Centro UNIA
+                                    </button>
+                                    <button type="button"
+                                            onclick="(function(){
+                                                if (!navigator.geolocation) return;
+                                                navigator.geolocation.getCurrentPosition(function(pos){
+                                                    const root = document.getElementById('bloque-mapa-unia')?.closest('[wire\\:id]');
+                                                    const comp = root && window.Livewire ? window.Livewire.find(root.getAttribute('wire:id')) : null;
+                                                    if (comp) comp.call('establecerUbicacionMapa', pos.coords.latitude, pos.coords.longitude, 'Mi ubicación actual en UNIA');
+                                                });
+                                            })()"
+                                            class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-[11px] font-black uppercase cursor-pointer">
+                                        📍 Usar mi ubicación
+                                    </button>
+                                </div>
                             </div>
 
-                            <canvas id="mapa-estudiante-unia"
-                                    width="900"
-                                    height="280"
-                                    style="width: 100%; height: 280px; display: block; touch-action: none;"
-                                    class="rounded-xl border border-amber-300 bg-emerald-50/60 cursor-crosshair"></canvas>
+                            <div class="w-full h-72 rounded-xl border border-amber-300 overflow-hidden bg-slate-100">
+                                <iframe id="iframe-google-unia"
+                                        src="https://maps.google.com/maps?q={{ $latMapa }},{{ $lngMapa }}&hl=es&z=17&output=embed"
+                                        class="w-full h-full border-0"
+                                        loading="lazy"
+                                        referrerpolicy="no-referrer-when-downgrade"></iframe>
+                            </div>
 
-                            <p id="estado-mapa-unia" class="text-[11px] font-bold text-amber-800">
-                                Toca el mapa o presiona "Usar mi ubicación" para marcar tu punto dentro de la UNIA.
-                            </p>
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-amber-900">
+                                <span>
+                                    📍 Coordenadas: {{ number_format($latMapa, 6) }}, {{ number_format($lngMapa, 6) }}
+                                </span>
+                                <a href="https://www.google.com/maps/search/?api=1&query={{ $latMapa }},{{ $lngMapa }}"
+                                   target="_blank"
+                                   rel="noopener"
+                                   class="underline font-extrabold text-amber-950 hover:text-amber-700">
+                                    Abrir en Google Maps ↗
+                                </a>
+                            </div>
                         </div>
 
                         <div>
@@ -546,250 +571,9 @@
                                    placeholder="Ej. Pabellón de Aulas 2do piso, aula 204 / Biblioteca / Residencia..."
                                    class="w-full border rounded-xl p-3 text-sm font-semibold border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none bg-amber-50/40 focus:bg-white">
                             <p class="text-[11px] font-bold text-amber-800 mt-1.5">
-                                Solo entregas dentro del campus de la UNIA. Toca el mapa o usa tu ubicación y describe dónde te encuentras.
+                                Solo entregas dentro del campus de la UNIA. Usa tu ubicación o escribe exactamente en qué pabellón, aula o área te encuentras.
                             </p>
                         </div>
-
-                        <script>
-                            if (!window.__uniaMapaCanvas) {
-                                window.__uniaMapaCanvas = (function () {
-                                    const centroLat = -8.3565;
-                                    const centroLng = -74.5685;
-                                    const rangoGrados = 0.0045;
-
-                                    let pin = null;
-                                    let arrastrando = false;
-
-                                    function getCanvas() {
-                                        return document.getElementById('mapa-estudiante-unia');
-                                    }
-
-                                    function setEstado(texto) {
-                                        const el = document.getElementById('estado-mapa-unia');
-                                        if (el) el.textContent = texto;
-                                    }
-
-                                    function enviarLivewire(lat, lng, texto) {
-                                        if (!window.Livewire || typeof window.Livewire.find !== 'function') return;
-                                        const bloque = document.getElementById('bloque-mapa-unia');
-                                        const root = bloque ? bloque.closest('[wire\\:id]') : null;
-                                        if (!root) return;
-                                        const comp = window.Livewire.find(root.getAttribute('wire:id'));
-                                        if (comp && typeof comp.call === 'function') {
-                                            comp.call('establecerUbicacionMapa', lat, lng, texto);
-                                        }
-                                    }
-
-                                    function coordACanvas(lat, lng, w, h) {
-                                        const cx = w / 2;
-                                        const cy = h / 2;
-                                        const escalaX = (w * 0.42) / rangoGrados;
-                                        const escalaY = (h * 0.42) / rangoGrados;
-                                        const x = cx + (lng - centroLng) * escalaX;
-                                        const y = cy - (lat - centroLat) * escalaY;
-                                        return { x: x, y: y };
-                                    }
-
-                                    function canvasACoord(x, y, w, h) {
-                                        const cx = w / 2;
-                                        const cy = h / 2;
-                                        const escalaX = (w * 0.42) / rangoGrados;
-                                        const escalaY = (h * 0.42) / rangoGrados;
-                                        const lng = centroLng + (x - cx) / escalaX;
-                                        const lat = centroLat - (y - cy) / escalaY;
-                                        return { lat: lat, lng: lng };
-                                    }
-
-                                    function dibujar() {
-                                        const canvas = getCanvas();
-                                        if (!canvas) return;
-
-                                        const rect = canvas.getBoundingClientRect();
-                                        const w = Math.max(300, Math.round(rect.width || 900));
-                                        const h = 280;
-                                        if (canvas.width !== w) canvas.width = w;
-                                        if (canvas.height !== h) canvas.height = h;
-
-                                        const ctx = canvas.getContext('2d');
-                                        if (!ctx) return;
-
-                                        ctx.clearRect(0, 0, w, h);
-
-                                        ctx.fillStyle = '#ecfdf5';
-                                        ctx.fillRect(0, 0, w, h);
-
-                                        ctx.strokeStyle = 'rgba(16, 185, 129, 0.14)';
-                                        ctx.lineWidth = 1;
-                                        for (let gx = 0; gx <= w; gx += 40) {
-                                            ctx.beginPath();
-                                            ctx.moveTo(gx, 0);
-                                            ctx.lineTo(gx, h);
-                                            ctx.stroke();
-                                        }
-                                        for (let gy = 0; gy <= h; gy += 40) {
-                                            ctx.beginPath();
-                                            ctx.moveTo(0, gy);
-                                            ctx.lineTo(w, gy);
-                                            ctx.stroke();
-                                        }
-
-                                        ctx.strokeStyle = '#cbd5e1';
-                                        ctx.lineWidth = 8;
-                                        ctx.beginPath();
-                                        ctx.moveTo(w * 0.12, h * 0.5);
-                                        ctx.lineTo(w * 0.88, h * 0.5);
-                                        ctx.moveTo(w * 0.5, h * 0.14);
-                                        ctx.lineTo(w * 0.5, h * 0.86);
-                                        ctx.stroke();
-
-                                        const radioZona = Math.min(w, h) * 0.42;
-                                        ctx.save();
-                                        ctx.beginPath();
-                                        ctx.arc(w / 2, h / 2, radioZona, 0, Math.PI * 2);
-                                        ctx.fillStyle = 'rgba(245, 158, 11, 0.12)';
-                                        ctx.fill();
-                                        ctx.lineWidth = 2.5;
-                                        ctx.setLineDash([7, 5]);
-                                        ctx.strokeStyle = '#d97706';
-                                        ctx.stroke();
-                                        ctx.restore();
-
-                                        const zonas = [
-                                            { label: 'Comedor / Kiosco', dx: 0.5, dy: 0.34, bg: '#d1fae5', fg: '#065f46' },
-                                            { label: 'Pabellón de Aulas', dx: 0.32, dy: 0.64, bg: '#fef3c7', fg: '#92400e' },
-                                            { label: 'Biblioteca / Lab', dx: 0.68, dy: 0.64, bg: '#e0f2fe', fg: '#075985' },
-                                            { label: 'Residencia / Área Libre', dx: 0.66, dy: 0.34, bg: '#f3e8ff', fg: '#6b21a8' }
-                                        ];
-
-                                        ctx.font = 'bold 11px sans-serif';
-                                        ctx.textAlign = 'center';
-                                        ctx.textBaseline = 'middle';
-
-                                        zonas.forEach(function (z) {
-                                            const zx = w * z.dx;
-                                            const zy = h * z.dy;
-                                            const textW = ctx.measureText(z.label).width + 16;
-                                            ctx.fillStyle = z.bg;
-                                            ctx.beginPath();
-                                            ctx.roundRect(zx - textW / 2, zy - 11, textW, 22, 8);
-                                            ctx.fill();
-
-                                            ctx.fillStyle = z.fg;
-                                            ctx.fillText(z.label, zx, zy);
-                                        });
-
-                                        if (pin) {
-                                            const pt = coordACanvas(pin.lat, pin.lng, w, h);
-
-                                            ctx.beginPath();
-                                            ctx.arc(pt.x, pt.y, 14, 0, Math.PI * 2);
-                                            ctx.fillStyle = 'rgba(220, 38, 38, 0.22)';
-                                            ctx.fill();
-
-                                            ctx.beginPath();
-                                            ctx.arc(pt.x, pt.y - 6, 8, 0, Math.PI * 2);
-                                            ctx.fillStyle = '#dc2626';
-                                            ctx.fill();
-                                            ctx.lineWidth = 2;
-                                            ctx.strokeStyle = '#ffffff';
-                                            ctx.stroke();
-
-                                            ctx.beginPath();
-                                            ctx.moveTo(pt.x - 5, pt.y - 1);
-                                            ctx.lineTo(pt.x + 5, pt.y - 1);
-                                            ctx.lineTo(pt.x, pt.y + 8);
-                                            ctx.closePath();
-                                            ctx.fillStyle = '#dc2626';
-                                            ctx.fill();
-                                        }
-                                    }
-
-                                    function establecerPunto(lat, lng, etiqueta) {
-                                        const latAjustada = Math.max(centroLat - rangoGrados * 0.9, Math.min(centroLat + rangoGrados * 0.9, lat));
-                                        const lngAjustada = Math.max(centroLng - rangoGrados * 0.9, Math.min(centroLng + rangoGrados * 0.9, lng));
-
-                                        pin = {
-                                            lat: Number(latAjustada.toFixed(7)),
-                                            lng: Number(lngAjustada.toFixed(7))
-                                        };
-
-                                        dibujar();
-                                        setEstado('📍 Punto marcado en UNIA: ' + pin.lat.toFixed(6) + ', ' + pin.lng.toFixed(6));
-                                        enviarLivewire(pin.lat, pin.lng, etiqueta || 'Punto seleccionado en UNIA');
-                                    }
-
-                                    function manejarPointerDown(e) {
-                                        const canvas = getCanvas();
-                                        if (!canvas) return;
-                                        const rect = canvas.getBoundingClientRect();
-                                        const x = e.clientX - rect.left;
-                                        const y = e.clientY - rect.top;
-                                        const coord = canvasACoord(x, y, rect.width || canvas.width, canvas.height);
-                                        arrastrando = true;
-                                        establecerPunto(coord.lat, coord.lng, 'Punto seleccionado en UNIA');
-                                    }
-
-                                    function manejarPointerMove(e) {
-                                        if (!arrastrando) return;
-                                        const canvas = getCanvas();
-                                        if (!canvas) return;
-                                        const rect = canvas.getBoundingClientRect();
-                                        const x = e.clientX - rect.left;
-                                        const y = e.clientY - rect.top;
-                                        const coord = canvasACoord(x, y, rect.width || canvas.width, canvas.height);
-                                        establecerPunto(coord.lat, coord.lng, 'Punto ajustado en UNIA');
-                                    }
-
-                                    function manejarPointerUp() {
-                                        arrastrando = false;
-                                    }
-
-                                    function vincularEventos() {
-                                        const canvas = getCanvas();
-                                        if (!canvas || canvas.dataset.uniaBound === '1') return;
-                                        canvas.dataset.uniaBound = '1';
-                                        canvas.addEventListener('pointerdown', manejarPointerDown);
-                                        window.addEventListener('pointermove', manejarPointerMove);
-                                        window.addEventListener('pointerup', manejarPointerUp);
-                                        window.addEventListener('resize', dibujar);
-                                    }
-
-                                    function montar() {
-                                        vincularEventos();
-                                        dibujar();
-                                    }
-
-                                    function usarUbicacion() {
-                                        montar();
-                                        if (!navigator.geolocation) {
-                                            setEstado('⚠️ Tu navegador no soporta geolocalización. Toca el mapa directamente.');
-                                            return;
-                                        }
-
-                                        setEstado('⏳ Obteniendo tu ubicación actual...');
-                                        navigator.geolocation.getCurrentPosition(
-                                            function (pos) {
-                                                establecerPunto(pos.coords.latitude, pos.coords.longitude, 'Mi ubicación actual en UNIA');
-                                            },
-                                            function () {
-                                                setEstado('⚠️ No se pudo obtener el GPS. Toca el mapa directamente para marcar tu punto.');
-                                            }
-                                        );
-                                    }
-
-                                    return {
-                                        montar: montar,
-                                        usarUbicacion: usarUbicacion
-                                    };
-                                })();
-                            }
-
-                            setTimeout(function () {
-                                if (window.__uniaMapaCanvas) {
-                                    window.__uniaMapaCanvas.montar();
-                                }
-                            }, 80);
-                        </script>
                     @else
                         <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl px-4 py-3 text-xs font-bold text-emerald-900">
                             🍽️ Pedido registrado para ir a comer en el comedor.

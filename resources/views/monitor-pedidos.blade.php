@@ -158,6 +158,21 @@
                                 </td>
                                 <td class="p-4">
                                     @if($modalidad === 'delivery')
+                                        @php
+                                            $latRaw = is_numeric($c->latitud ?? null) ? (float) $c->latitud : -8.3565;
+                                            $lngRaw = is_numeric($c->longitud ?? null) ? (float) $c->longitud : -74.5685;
+
+                                            $latDest = -abs($latRaw);
+                                            $lngDest = -abs($lngRaw);
+
+                                            $latOrig = -8.3565;
+                                            $lngOrig = -74.5685;
+
+                                            $urlRuta = 'https://www.google.com/maps/dir/?api=1'
+                                                . '&origin=' . number_format($latOrig, 6, '.', '') . ',' . number_format($lngOrig, 6, '.', '')
+                                                . '&destination=' . number_format($latDest, 6, '.', '') . ',' . number_format($lngDest, 6, '.', '')
+                                                . '&travelmode=driving';
+                                        @endphp
                                         <div class="space-y-1.5">
                                             <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300">
                                                 🛵 Delivery UNIA
@@ -167,9 +182,9 @@
                                             </p>
                                             @if($tieneCoords)
                                                 <p class="text-[10px] font-mono text-slate-400">
-                                                    📍 {{ number_format((float) $c->latitud, 6) }}, {{ number_format((float) $c->longitud, 6) }}
+                                                    📍 {{ number_format($latDest, 6, '.', '') }}, {{ number_format($lngDest, 6, '.', '') }}
                                                 </p>
-                                                <a href="https://www.google.com/maps/dir/?api=1&origin=-8.3565,-74.5685&destination={{ $c->latitud }},{{ $c->longitud }}&travelmode=walking"
+                                                <a href="{{ $urlRuta }}"
                                                    target="_blank"
                                                    rel="noopener noreferrer"
                                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 text-[10px] font-extrabold uppercase transition">

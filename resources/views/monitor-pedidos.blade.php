@@ -162,7 +162,7 @@
                                                 🛵 Delivery UNIA
                                             </span>
                                             <p class="text-[11px] font-semibold text-slate-200">
-                                                {{ $ubicacionUnia !== '' ? $ubicacionUnia : 'Sin descripción' }}
+                                                {{ $ubicacionUnia !== '' ? $ubicacionUnia : 'Sin descripción de ubicación' }}
                                             </p>
                                         </div>
                                     @else

@@ -512,16 +512,16 @@
 
                     @if($modalidadEntrega === 'delivery')
                         <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4">
-                            <label class="block text-xs font-extrabold text-gray-700 uppercase mb-1.5">
-                                🏫 Descripción de tu ubicación dentro de la UNIA (opcional):
+                            <label class="block text-xs font-extrabold text-amber-950 uppercase mb-1.5">
+                                🏫 Descripción de tu ubicación dentro de la UNIA:
                             </label>
                             <input type="text"
                                    wire:model.live="ubicacionUnia"
                                    maxlength="200"
-                                   placeholder="Ej. Pabellón A, Biblioteca, Laboratorio, Aula 204..."
-                                   class="w-full border rounded-xl p-3 text-sm font-semibold border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none bg-white">
+                                   placeholder="Ej. Pabellón de Aulas 2do piso, aula 204 / Biblioteca / Residencia..."
+                                   class="w-full border rounded-xl p-3 text-sm font-semibold border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none bg-white text-gray-900">
                             <p class="text-[11px] font-bold text-amber-800 mt-1.5">
-                                Solo entregas dentro del campus de la UNIA. Escribe en qué pabellón, aula o área te encuentras.
+                                Solo entregas dentro del campus de la UNIA. Describe exactamente dónde te encuentras.
                             </p>
                         </div>
                     @else

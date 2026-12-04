@@ -10,6 +10,10 @@
         <!-- Tailwind CSS CDN -->
         <script src="https://cdn.tailwindcss.com"></script>
 
+        <!-- Leaflet para mapa UNIA en Delivery -->
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
         <!-- Obligatorio para que Livewire funcione -->
         @livewireStyles
     </head>

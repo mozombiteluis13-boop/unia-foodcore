@@ -23,6 +23,11 @@ class PedidoEstudiante extends Component
     public array $categoriasKiosco = ['Bebidas', 'Golosinas', 'Snacks', 'Galletas'];
     public array $presentacionSeleccionada = [];
 
+    private function sistemaAbierto(): bool
+    {
+        return (bool) cache('comedor_abierto', true);
+    }
+
     private function buscarArchivoImagenKiosco(string $baseSinExtension): ?string
     {
         $extensiones = ['jpg', 'jpeg', 'png', 'webp'];
@@ -61,6 +66,10 @@ class PedidoEstudiante extends Component
 
     private function turnoPermitidoParaPedir(?string $horaActual = null): ?string
     {
+        if (!$this->sistemaAbierto()) {
+            return null;
+        }
+
         $hora = $horaActual ?? Carbon::now('America/Lima')->format('H:i');
 
         if ($hora >= '06:00' && $hora <= '09:40') {
@@ -158,12 +167,24 @@ class PedidoEstudiante extends Component
 
     public function abrirKiosco()
     {
+        if (!$this->sistemaAbierto()) {
+            $this->kioscoAbierto = false;
+            session()->flash('error', '🔒 El comedor se encuentra cerrado. No se pueden realizar pedidos de comedor ni de kiosco.');
+            return;
+        }
+
         $this->kioscoAbierto = true;
         $this->seccionVista = 'kiosco';
     }
 
     public function cambiarSeccionVista(string $seccion)
     {
+        if (!$this->sistemaAbierto()) {
+            $this->kioscoAbierto = false;
+            session()->flash('error', '🔒 El comedor se encuentra cerrado. No se pueden realizar pedidos de comedor ni de kiosco.');
+            return;
+        }
+
         if (in_array($seccion, ['menu', 'extras', 'kiosco'], true)) {
             $this->seccionVista = $seccion;
             if ($seccion === 'kiosco') {
@@ -174,6 +195,12 @@ class PedidoEstudiante extends Component
 
     public function seleccionarCategoriaKiosco(string $categoria)
     {
+        if (!$this->sistemaAbierto()) {
+            $this->kioscoAbierto = false;
+            session()->flash('error', '🔒 El comedor se encuentra cerrado. No se pueden realizar pedidos de comedor ni de kiosco.');
+            return;
+        }
+
         if (in_array($categoria, $this->categoriasKiosco, true)) {
             $this->categoriaKioscoActiva = $categoria;
             $this->kioscoAbierto = true;
@@ -188,6 +215,11 @@ class PedidoEstudiante extends Component
 
     public function agregarItem($insumoId)
     {
+        if (!$this->sistemaAbierto()) {
+            session()->flash('error', '🔒 El comedor se encuentra cerrado. No se pueden realizar pedidos de comedor ni de kiosco.');
+            return;
+        }
+
         if (!$this->turnoPermitidoParaPedir()) {
             session()->flash('error', '⏰ El tiempo para realizar pedidos de este turno ya cerró (desayuno hasta las 09:40 AM y almuerzo hasta las 03:40 PM).');
             return;
@@ -273,6 +305,12 @@ class PedidoEstudiante extends Component
 
     public function agregarProductoKiosco($productoId)
     {
+        if (!$this->sistemaAbierto()) {
+            $this->kioscoAbierto = false;
+            session()->flash('error', '🔒 El comedor se encuentra cerrado. No se pueden realizar pedidos de comedor ni de kiosco.');
+            return;
+        }
+
         if (empty(trim($this->dni))) {
             session()->flash('error', 'Por favor, ingresa tu DNI primero.');
             return;
@@ -476,6 +514,12 @@ class PedidoEstudiante extends Component
 
     public function enviarPedidoFinal()
     {
+        if (!$this->sistemaAbierto()) {
+            $this->kioscoAbierto = false;
+            session()->flash('error', '🔒 El comedor se encuentra cerrado. No se pueden enviar pedidos de comedor ni de kiosco.');
+            return;
+        }
+
         if (empty(trim($this->dni))) {
             session()->flash('error', 'Ingresa tu DNI para enviar el pedido.');
             return;
@@ -618,11 +662,18 @@ class PedidoEstudiante extends Component
 
     public function render()
     {
-        $turnoVisible = $this->turnoVisible();
-        $puedePedir = $this->turnoPermitidoParaPedir() !== null;
+        $comedorAbierto = $this->sistemaAbierto();
+
+        if (!$comedorAbierto) {
+            $this->kioscoAbierto = false;
+            $this->seccionVista = 'menu';
+        }
+
+        $turnoVisible = $comedorAbierto ? $this->turnoVisible() : null;
+        $puedePedir = $comedorAbierto && ($this->turnoPermitidoParaPedir() !== null);
         $insumos = collect();
 
-        if ($turnoVisible) {
+        if ($comedorAbierto && $turnoVisible) {
             if ($turnoVisible !== 'Almuerzo' && $this->seccionVista === 'extras') {
                 $this->seccionVista = 'menu';
             }
@@ -641,7 +692,7 @@ class PedidoEstudiante extends Component
             $insumos = $query->get();
         }
 
-        $productosKiosco = $this->kioscoAbierto
+        $productosKiosco = ($comedorAbierto && $this->kioscoAbierto)
             ? ProductoKiosco::where('activo', true)
                 ->where('categoria', $this->categoriaKioscoActiva)
                 ->orderBy('nombre')
@@ -665,6 +716,7 @@ class PedidoEstudiante extends Component
             'turnoVisible'             => $turnoVisible,
             'puedePedir'               => $puedePedir,
             'tieneMenuSeleccionado'    => $this->tieneMenuPrincipalSeleccionado(),
+            'comedorAbierto'           => $comedorAbierto,
         ]);
     }
 }

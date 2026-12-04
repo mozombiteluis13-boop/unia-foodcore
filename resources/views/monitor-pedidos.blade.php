@@ -165,8 +165,13 @@
                                             $latDest = -abs($latRaw);
                                             $lngDest = -abs($lngRaw);
 
-                                            $latOrig = -8.3565;
-                                            $lngOrig = -74.5685;
+                                            $latOrig = -8.3582;
+                                            $lngOrig = -74.5655;
+
+                                            if (round($latOrig, 6) === round($latDest, 6) && round($lngOrig, 6) === round($lngDest, 6)) {
+                                                $latOrig = -8.3550;
+                                                $lngOrig = -74.5700;
+                                            }
 
                                             $urlRuta = 'https://www.google.com/maps/dir/?api=1'
                                                 . '&origin=' . number_format($latOrig, 6, '.', '') . ',' . number_format($lngOrig, 6, '.', '')

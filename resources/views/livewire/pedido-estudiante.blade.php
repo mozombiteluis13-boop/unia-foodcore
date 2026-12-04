@@ -519,15 +519,17 @@
                                     🗺️ Marca tu ubicación en el mapa de la UNIA:
                                 </label>
                                 <button type="button"
-                                        onclick="window.__uniaMapaDelivery && window.__uniaMapaDelivery.usarUbicacion()"
+                                        onclick="window.__uniaMapaCanvas && window.__uniaMapaCanvas.usarUbicacion()"
                                         class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-[11px] font-black uppercase cursor-pointer">
                                     📍 Usar mi ubicación
                                 </button>
                             </div>
 
-                            <div id="mapa-estudiante-unia"
-                                 style="width: 100%; height: 260px; min-height: 260px;"
-                                 class="rounded-xl border border-amber-300 bg-slate-100 relative z-10"></div>
+                            <canvas id="mapa-estudiante-unia"
+                                    width="900"
+                                    height="280"
+                                    style="width: 100%; height: 280px; display: block; touch-action: none;"
+                                    class="rounded-xl border border-amber-300 bg-emerald-50/60 cursor-crosshair"></canvas>
 
                             <p id="estado-mapa-unia" class="text-[11px] font-bold text-amber-800">
                                 Toca el mapa o presiona "Usar mi ubicación" para marcar tu punto dentro de la UNIA.
@@ -549,18 +551,25 @@
                         </div>
 
                         <script>
-                            if (!window.__uniaMapaDelivery) {
-                                window.__uniaMapaDelivery = (function () {
-                                    const uniaCentro = [-8.3565, -74.5685];
-                                    let mapaEst = null;
-                                    let marcadorEst = null;
+                            if (!window.__uniaMapaCanvas) {
+                                window.__uniaMapaCanvas = (function () {
+                                    const centroLat = -8.3565;
+                                    const centroLng = -74.5685;
+                                    const rangoGrados = 0.0045;
 
-                                    function setEstado(texto) {
-                                        const msg = document.getElementById('estado-mapa-unia');
-                                        if (msg) msg.textContent = texto;
+                                    let pin = null;
+                                    let arrastrando = false;
+
+                                    function getCanvas() {
+                                        return document.getElementById('mapa-estudiante-unia');
                                     }
 
-                                    function enviarCoordenadas(lat, lng, texto) {
+                                    function setEstado(texto) {
+                                        const el = document.getElementById('estado-mapa-unia');
+                                        if (el) el.textContent = texto;
+                                    }
+
+                                    function enviarLivewire(lat, lng, texto) {
                                         if (!window.Livewire || typeof window.Livewire.find !== 'function') return;
                                         const bloque = document.getElementById('bloque-mapa-unia');
                                         const root = bloque ? bloque.closest('[wire\\:id]') : null;
@@ -571,129 +580,215 @@
                                         }
                                     }
 
-                                    function ponerPin(lat, lng, texto) {
-                                        if (!mapaEst || typeof window.L === 'undefined') return;
-
-                                        if (marcadorEst) {
-                                            marcadorEst.setLatLng([lat, lng]);
-                                        } else {
-                                            marcadorEst = window.L.marker([lat, lng], { draggable: true }).addTo(mapaEst);
-                                            marcadorEst.on('dragend', function () {
-                                                const pos = marcadorEst.getLatLng();
-                                                setEstado('📍 Punto marcado: ' + pos.lat.toFixed(6) + ', ' + pos.lng.toFixed(6));
-                                                enviarCoordenadas(pos.lat, pos.lng, 'Punto ajustado en UNIA');
-                                            });
-                                        }
-
-                                        setEstado('📍 Punto marcado: ' + lat.toFixed(6) + ', ' + lng.toFixed(6));
-                                        enviarCoordenadas(lat, lng, texto);
+                                    function coordACanvas(lat, lng, w, h) {
+                                        const cx = w / 2;
+                                        const cy = h / 2;
+                                        const escalaX = (w * 0.42) / rangoGrados;
+                                        const escalaY = (h * 0.42) / rangoGrados;
+                                        const x = cx + (lng - centroLng) * escalaX;
+                                        const y = cy - (lat - centroLat) * escalaY;
+                                        return { x: x, y: y };
                                     }
 
-                                    function crearMapa() {
-                                        const el = document.getElementById('mapa-estudiante-unia');
-                                        if (!el || typeof window.L === 'undefined') return;
-
-                                        if (mapaEst) {
-                                            mapaEst.remove();
-                                            mapaEst = null;
-                                            marcadorEst = null;
-                                        }
-
-                                        mapaEst = window.L.map(el, {
-                                            center: uniaCentro,
-                                            zoom: 17
-                                        });
-
-                                        window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                                            maxZoom: 19,
-                                            attribution: '&copy; OpenStreetMap'
-                                        }).addTo(mapaEst);
-
-                                        window.L.circle(uniaCentro, {
-                                            radius: 450,
-                                            color: '#d97706',
-                                            fillColor: '#f59e0b',
-                                            fillOpacity: 0.14
-                                        }).addTo(mapaEst);
-
-                                        mapaEst.on('click', function (e) {
-                                            ponerPin(e.latlng.lat, e.latlng.lng, 'Punto seleccionado en UNIA');
-                                        });
-
-                                        setTimeout(function () {
-                                            if (mapaEst) mapaEst.invalidateSize(true);
-                                        }, 150);
+                                    function canvasACoord(x, y, w, h) {
+                                        const cx = w / 2;
+                                        const cy = h / 2;
+                                        const escalaX = (w * 0.42) / rangoGrados;
+                                        const escalaY = (h * 0.42) / rangoGrados;
+                                        const lng = centroLng + (x - cx) / escalaX;
+                                        const lat = centroLat - (y - cy) / escalaY;
+                                        return { lat: lat, lng: lng };
                                     }
 
-                                    function cargarLeaflet() {
-                                        const el = document.getElementById('mapa-estudiante-unia');
-                                        if (!el) return;
+                                    function dibujar() {
+                                        const canvas = getCanvas();
+                                        if (!canvas) return;
 
-                                        if (typeof window.L !== 'undefined') {
-                                            crearMapa();
-                                            return;
+                                        const rect = canvas.getBoundingClientRect();
+                                        const w = Math.max(300, Math.round(rect.width || 900));
+                                        const h = 280;
+                                        if (canvas.width !== w) canvas.width = w;
+                                        if (canvas.height !== h) canvas.height = h;
+
+                                        const ctx = canvas.getContext('2d');
+                                        if (!ctx) return;
+
+                                        ctx.clearRect(0, 0, w, h);
+
+                                        ctx.fillStyle = '#ecfdf5';
+                                        ctx.fillRect(0, 0, w, h);
+
+                                        ctx.strokeStyle = 'rgba(16, 185, 129, 0.14)';
+                                        ctx.lineWidth = 1;
+                                        for (let gx = 0; gx <= w; gx += 40) {
+                                            ctx.beginPath();
+                                            ctx.moveTo(gx, 0);
+                                            ctx.lineTo(gx, h);
+                                            ctx.stroke();
+                                        }
+                                        for (let gy = 0; gy <= h; gy += 40) {
+                                            ctx.beginPath();
+                                            ctx.moveTo(0, gy);
+                                            ctx.lineTo(w, gy);
+                                            ctx.stroke();
                                         }
 
-                                        if (!document.getElementById('unia-leaflet-css')) {
-                                            const link = document.createElement('link');
-                                            link.id = 'unia-leaflet-css';
-                                            link.rel = 'stylesheet';
-                                            link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-                                            document.head.appendChild(link);
-                                        }
+                                        ctx.strokeStyle = '#cbd5e1';
+                                        ctx.lineWidth = 8;
+                                        ctx.beginPath();
+                                        ctx.moveTo(w * 0.12, h * 0.5);
+                                        ctx.lineTo(w * 0.88, h * 0.5);
+                                        ctx.moveTo(w * 0.5, h * 0.14);
+                                        ctx.lineTo(w * 0.5, h * 0.86);
+                                        ctx.stroke();
 
-                                        let script = document.getElementById('unia-leaflet-js');
-                                        if (!script) {
-                                            script = document.createElement('script');
-                                            script.id = 'unia-leaflet-js';
-                                            script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-                                            script.onload = crearMapa;
-                                            script.onerror = function () {
-                                                setEstado('⚠️ No se pudo cargar el mapa desde internet.');
-                                            };
-                                            document.body.appendChild(script);
-                                        } else {
-                                            script.addEventListener('load', crearMapa, { once: true });
+                                        const radioZona = Math.min(w, h) * 0.42;
+                                        ctx.save();
+                                        ctx.beginPath();
+                                        ctx.arc(w / 2, h / 2, radioZona, 0, Math.PI * 2);
+                                        ctx.fillStyle = 'rgba(245, 158, 11, 0.12)';
+                                        ctx.fill();
+                                        ctx.lineWidth = 2.5;
+                                        ctx.setLineDash([7, 5]);
+                                        ctx.strokeStyle = '#d97706';
+                                        ctx.stroke();
+                                        ctx.restore();
+
+                                        const zonas = [
+                                            { label: 'Comedor / Kiosco', dx: 0.5, dy: 0.34, bg: '#d1fae5', fg: '#065f46' },
+                                            { label: 'Pabellón de Aulas', dx: 0.32, dy: 0.64, bg: '#fef3c7', fg: '#92400e' },
+                                            { label: 'Biblioteca / Lab', dx: 0.68, dy: 0.64, bg: '#e0f2fe', fg: '#075985' },
+                                            { label: 'Residencia / Área Libre', dx: 0.66, dy: 0.34, bg: '#f3e8ff', fg: '#6b21a8' }
+                                        ];
+
+                                        ctx.font = 'bold 11px sans-serif';
+                                        ctx.textAlign = 'center';
+                                        ctx.textBaseline = 'middle';
+
+                                        zonas.forEach(function (z) {
+                                            const zx = w * z.dx;
+                                            const zy = h * z.dy;
+                                            const textW = ctx.measureText(z.label).width + 16;
+                                            ctx.fillStyle = z.bg;
+                                            ctx.beginPath();
+                                            ctx.roundRect(zx - textW / 2, zy - 11, textW, 22, 8);
+                                            ctx.fill();
+
+                                            ctx.fillStyle = z.fg;
+                                            ctx.fillText(z.label, zx, zy);
+                                        });
+
+                                        if (pin) {
+                                            const pt = coordACanvas(pin.lat, pin.lng, w, h);
+
+                                            ctx.beginPath();
+                                            ctx.arc(pt.x, pt.y, 14, 0, Math.PI * 2);
+                                            ctx.fillStyle = 'rgba(220, 38, 38, 0.22)';
+                                            ctx.fill();
+
+                                            ctx.beginPath();
+                                            ctx.arc(pt.x, pt.y - 6, 8, 0, Math.PI * 2);
+                                            ctx.fillStyle = '#dc2626';
+                                            ctx.fill();
+                                            ctx.lineWidth = 2;
+                                            ctx.strokeStyle = '#ffffff';
+                                            ctx.stroke();
+
+                                            ctx.beginPath();
+                                            ctx.moveTo(pt.x - 5, pt.y - 1);
+                                            ctx.lineTo(pt.x + 5, pt.y - 1);
+                                            ctx.lineTo(pt.x, pt.y + 8);
+                                            ctx.closePath();
+                                            ctx.fillStyle = '#dc2626';
+                                            ctx.fill();
                                         }
+                                    }
+
+                                    function establecerPunto(lat, lng, etiqueta) {
+                                        const latAjustada = Math.max(centroLat - rangoGrados * 0.9, Math.min(centroLat + rangoGrados * 0.9, lat));
+                                        const lngAjustada = Math.max(centroLng - rangoGrados * 0.9, Math.min(centroLng + rangoGrados * 0.9, lng));
+
+                                        pin = {
+                                            lat: Number(latAjustada.toFixed(7)),
+                                            lng: Number(lngAjustada.toFixed(7))
+                                        };
+
+                                        dibujar();
+                                        setEstado('📍 Punto marcado en UNIA: ' + pin.lat.toFixed(6) + ', ' + pin.lng.toFixed(6));
+                                        enviarLivewire(pin.lat, pin.lng, etiqueta || 'Punto seleccionado en UNIA');
+                                    }
+
+                                    function manejarPointerDown(e) {
+                                        const canvas = getCanvas();
+                                        if (!canvas) return;
+                                        const rect = canvas.getBoundingClientRect();
+                                        const x = e.clientX - rect.left;
+                                        const y = e.clientY - rect.top;
+                                        const coord = canvasACoord(x, y, rect.width || canvas.width, canvas.height);
+                                        arrastrando = true;
+                                        establecerPunto(coord.lat, coord.lng, 'Punto seleccionado en UNIA');
+                                    }
+
+                                    function manejarPointerMove(e) {
+                                        if (!arrastrando) return;
+                                        const canvas = getCanvas();
+                                        if (!canvas) return;
+                                        const rect = canvas.getBoundingClientRect();
+                                        const x = e.clientX - rect.left;
+                                        const y = e.clientY - rect.top;
+                                        const coord = canvasACoord(x, y, rect.width || canvas.width, canvas.height);
+                                        establecerPunto(coord.lat, coord.lng, 'Punto ajustado en UNIA');
+                                    }
+
+                                    function manejarPointerUp() {
+                                        arrastrando = false;
+                                    }
+
+                                    function vincularEventos() {
+                                        const canvas = getCanvas();
+                                        if (!canvas || canvas.dataset.uniaBound === '1') return;
+                                        canvas.dataset.uniaBound = '1';
+                                        canvas.addEventListener('pointerdown', manejarPointerDown);
+                                        window.addEventListener('pointermove', manejarPointerMove);
+                                        window.addEventListener('pointerup', manejarPointerUp);
+                                        window.addEventListener('resize', dibujar);
+                                    }
+
+                                    function montar() {
+                                        vincularEventos();
+                                        dibujar();
                                     }
 
                                     function usarUbicacion() {
-                                        cargarLeaflet();
-
+                                        montar();
                                         if (!navigator.geolocation) {
-                                            setEstado('⚠️ Tu navegador no soporta geolocalización.');
+                                            setEstado('⚠️ Tu navegador no soporta geolocalización. Toca el mapa directamente.');
                                             return;
                                         }
 
                                         setEstado('⏳ Obteniendo tu ubicación actual...');
                                         navigator.geolocation.getCurrentPosition(
                                             function (pos) {
-                                                const lat = pos.coords.latitude;
-                                                const lng = pos.coords.longitude;
-                                                if (mapaEst) {
-                                                    mapaEst.setView([lat, lng], 18);
-                                                    mapaEst.invalidateSize(true);
-                                                }
-                                                ponerPin(lat, lng, 'Mi ubicación actual en UNIA');
+                                                establecerPunto(pos.coords.latitude, pos.coords.longitude, 'Mi ubicación actual en UNIA');
                                             },
                                             function () {
-                                                setEstado('⚠️ No se pudo obtener tu GPS. Toca el mapa directamente para marcar tu punto.');
+                                                setEstado('⚠️ No se pudo obtener el GPS. Toca el mapa directamente para marcar tu punto.');
                                             }
                                         );
                                     }
 
                                     return {
-                                        montar: cargarLeaflet,
+                                        montar: montar,
                                         usarUbicacion: usarUbicacion
                                     };
                                 })();
                             }
 
                             setTimeout(function () {
-                                if (window.__uniaMapaDelivery) {
-                                    window.__uniaMapaDelivery.montar();
+                                if (window.__uniaMapaCanvas) {
+                                    window.__uniaMapaCanvas.montar();
                                 }
-                            }, 120);
+                            }, 80);
                         </script>
                     @else
                         <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl px-4 py-3 text-xs font-bold text-emerald-900">

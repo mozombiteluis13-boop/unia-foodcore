@@ -142,6 +142,7 @@
                             @php
                                 $modalidad = ($c->modalidad_entrega ?? 'comedor') === 'delivery' ? 'delivery' : 'comedor';
                                 $ubicacionUnia = trim((string) ($c->ubicacion_unia ?? ''));
+                                $tieneCoords = is_numeric($c->latitud ?? null) && is_numeric($c->longitud ?? null);
                             @endphp
                             <tr class="hover:bg-slate-800/40 transition">
                                 <td class="p-4 font-mono font-bold text-amber-400">
@@ -164,13 +165,20 @@
                                             <p class="text-[11px] font-semibold text-slate-200">
                                                 {{ $ubicacionUnia !== '' ? $ubicacionUnia : 'Sin descripción de ubicación' }}
                                             </p>
-                                            @if(!empty($c->latitud) && !empty($c->longitud))
+                                            @if($tieneCoords)
+                                                <p class="text-[10px] font-mono text-slate-400">
+                                                    📍 {{ number_format((float) $c->latitud, 6) }}, {{ number_format((float) $c->longitud, 6) }}
+                                                </p>
                                                 <a href="https://www.google.com/maps/dir/?api=1&origin=-8.3565,-74.5685&destination={{ $c->latitud }},{{ $c->longitud }}&travelmode=walking"
                                                    target="_blank"
                                                    rel="noopener noreferrer"
                                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 text-[10px] font-extrabold uppercase transition">
                                                     🧭 Cómo llegar / Ver ruta
                                                 </a>
+                                            @else
+                                                <p class="text-[10px] font-semibold text-amber-400/80">
+                                                    Sin coordenadas registradas
+                                                </p>
                                             @endif
                                         </div>
                                     @else

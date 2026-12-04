@@ -131,6 +131,7 @@
                             <th class="p-4">DNI</th>
                             <th class="p-4">Estudiante</th>
                             <th class="p-4">Categoría</th>
+                            <th class="p-4">Modalidad / Ubicación UNIA</th>
                             <th class="p-4">Pedido</th>
                             <th class="p-4 text-right">Hora (Perú)</th>
                             <th class="p-4 text-center">Acción</th>
@@ -138,6 +139,10 @@
                     </thead>
                     <tbody class="divide-y divide-slate-800/50">
                         @forelse($pedidos_dashboard as $c)
+                            @php
+                                $modalidad = ($c->modalidad_entrega ?? 'comedor') === 'delivery' ? 'delivery' : 'comedor';
+                                $ubicacionUnia = trim((string) ($c->ubicacion_unia ?? ''));
+                            @endphp
                             <tr class="hover:bg-slate-800/40 transition">
                                 <td class="p-4 font-mono font-bold text-amber-400">
                                     {{ $c->estudiante->dni ?? $c->dni_estudiante ?? '---' }}
@@ -149,6 +154,22 @@
                                     <span class="text-[10px] font-extrabold px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300">
                                         {{ $c->categoria ?? ($c->insumo->unidad ?? 'General') }}
                                     </span>
+                                </td>
+                                <td class="p-4">
+                                    @if($modalidad === 'delivery')
+                                        <div class="space-y-1">
+                                            <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300">
+                                                🛵 Delivery UNIA
+                                            </span>
+                                            <p class="text-[11px] font-semibold text-slate-200">
+                                                {{ $ubicacionUnia !== '' ? $ubicacionUnia : 'Sin descripción de ubicación' }}
+                                            </p>
+                                        </div>
+                                    @else
+                                        <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
+                                            🍽️ Comer en Comedor
+                                        </span>
+                                    @endif
                                 </td>
                                 <td class="p-4 font-semibold text-amber-300">
                                     {{ $c->pedido ?? ($c->comida ?? ($c->insumo->nombre ?? '---')) }}
@@ -209,7 +230,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="p-12 text-center text-slate-500 text-xs font-semibold">
+                                <td colspan="7" class="p-12 text-center text-slate-500 text-xs font-semibold">
                                     @if(request('buscar_dni'))
                                         No se encontró ningún pedido pendiente para el DNI "{{ request('buscar_dni') }}".
                                     @else

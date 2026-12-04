@@ -12,9 +12,11 @@ class Consumo extends Model
     protected $fillable = [
         'estudiante_id',
         'pedido',
-        'precio',        // 👈 ¡Añadido aquí para habilitar la asignación masiva del precio!
+        'precio',
         'fecha_consumo',
-        'estado',        // Si utilizas esta columna
+        'estado',
+        'modalidad_entrega',
+        'ubicacion_unia',
     ];
 
     public function estudiante()

@@ -9,6 +9,7 @@ use App\Models\ProductoKiosco;
 use App\Models\Consumo;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class PedidoEstudiante extends Component
@@ -22,10 +23,78 @@ class PedidoEstudiante extends Component
     public string $categoriaKioscoActiva = 'Bebidas';
     public array $categoriasKiosco = ['Bebidas', 'Golosinas', 'Snacks', 'Galletas'];
     public array $presentacionSeleccionada = [];
+    public string $modalidadEntrega = 'comedor';
+    public string $ubicacionUnia = '';
 
     private function sistemaAbierto(): bool
     {
         return (bool) cache('comedor_abierto', true);
+    }
+
+    public function seleccionarModalidadEntrega(string $modalidad): void
+    {
+        if (in_array($modalidad, ['comedor', 'delivery'], true)) {
+            $this->modalidadEntrega = $modalidad;
+
+            if ($modalidad === 'comedor') {
+                $this->ubicacionUnia = '';
+            }
+        }
+    }
+
+    public function updatedModalidadEntrega($value): void
+    {
+        if ($value !== 'delivery') {
+            $this->modalidadEntrega = 'comedor';
+            $this->ubicacionUnia = '';
+        }
+    }
+
+    private function validarUbicacionDentroDeUnia(string $descripcion): ?string
+    {
+        $limpia = trim(preg_replace('/\s+/', ' ', $descripcion));
+
+        if ($limpia === '') {
+            return 'Escribe una descripción de dónde estás dentro de la UNIA para el delivery.';
+        }
+
+        if (mb_strlen($limpia, 'UTF-8') < 4) {
+            return 'Escribe una descripción un poco más clara de tu ubicación dentro de la UNIA.';
+        }
+
+        if (mb_strlen($limpia, 'UTF-8') > 200) {
+            return 'La descripción de ubicación es muy larga (máximo 200 caracteres).';
+        }
+
+        $lower = mb_strtolower($limpia, 'UTF-8');
+        $palabrasFuera = [
+            'yarinacocha',
+            'calleria',
+            'manantay',
+            'pucallpa centro',
+            'av. centenario',
+            'avenida centenario',
+            'jr.',
+            'jiron',
+            'jirón',
+            'calle ',
+            'urbanizacion',
+            'urbanización',
+            'asentamiento humano',
+            'a.h.',
+            'aa.hh.',
+            'km ',
+            'kilometro',
+            'kilómetro',
+        ];
+
+        foreach ($palabrasFuera as $fuera) {
+            if (str_contains($lower, $fuera)) {
+                return 'El delivery solo está disponible dentro de la UNIA, no fuera del campus.';
+            }
+        }
+
+        return null;
     }
 
     private function buscarArchivoImagenKiosco(string $baseSinExtension): ?string
@@ -530,6 +599,20 @@ class PedidoEstudiante extends Component
             return;
         }
 
+        $modalidad = in_array($this->modalidadEntrega, ['comedor', 'delivery'], true)
+            ? $this->modalidadEntrega
+            : 'comedor';
+
+        $ubicacionLimpia = null;
+        if ($modalidad === 'delivery') {
+            $errorUbicacion = $this->validarUbicacionDentroDeUnia($this->ubicacionUnia);
+            if ($errorUbicacion !== null) {
+                session()->flash('error', '⚠️ ' . $errorUbicacion);
+                return;
+            }
+            $ubicacionLimpia = trim(preg_replace('/\s+/', ' ', $this->ubicacionUnia));
+        }
+
         $tieneComedor = collect($this->seleccionados)->contains(fn ($sel) => ($sel['origen'] ?? 'comedor') === 'comedor');
         if ($tieneComedor && !$this->turnoPermitidoParaPedir()) {
             session()->flash('error', '⏰ Ya pasó la hora límite para enviar pedidos del comedor (hasta las 09:40 AM para desayuno y 03:40 PM para almuerzo).');
@@ -539,7 +622,7 @@ class PedidoEstudiante extends Component
         $resultadoError = null;
         $totalCobrado = 0;
 
-        DB::transaction(function () use (&$resultadoError, &$totalCobrado) {
+        DB::transaction(function () use (&$resultadoError, &$totalCobrado, $modalidad, $ubicacionLimpia) {
             $estudiante = Estudiante::where('dni', trim($this->dni))->lockForUpdate()->first();
             if (!$estudiante) {
                 $resultadoError = 'Estudiante no encontrado.';
@@ -618,12 +701,23 @@ class PedidoEstudiante extends Component
                 $producto->decrement('stock', $cantPedida);
             }
 
-            Consumo::create([
+            $textoPedido = implode(' + ', $desglose['nombres']);
+            $payloadConsumo = [
                 'estudiante_id' => $estudiante->id,
-                'pedido'        => implode(' + ', $desglose['nombres']),
+                'pedido'        => $textoPedido,
                 'precio'        => $totalCalculado,
                 'fecha_consumo' => now(),
-            ]);
+            ];
+
+            if (Schema::hasColumn('consumos', 'modalidad_entrega')) {
+                $payloadConsumo['modalidad_entrega'] = $modalidad;
+            }
+
+            if (Schema::hasColumn('consumos', 'ubicacion_unia')) {
+                $payloadConsumo['ubicacion_unia'] = $modalidad === 'delivery' ? $ubicacionLimpia : null;
+            }
+
+            Consumo::create($payloadConsumo);
 
             $totalCobrado = $totalCalculado;
             $this->saldoActual = $estudiante->saldo;
@@ -634,10 +728,15 @@ class PedidoEstudiante extends Component
             return;
         }
 
+        $resumenModalidad = $modalidad === 'delivery'
+            ? 'Delivery en UNIA (' . $ubicacionLimpia . ')'
+            : 'Comer en el Comedor';
+
         $this->dispatch('reproducir-voz');
-        $this->reset(['seleccionados', 'dni', 'saldoActual', 'nombreEstudiante', 'kioscoAbierto', 'presentacionSeleccionada']);
+        $this->reset(['seleccionados', 'dni', 'saldoActual', 'nombreEstudiante', 'kioscoAbierto', 'presentacionSeleccionada', 'ubicacionUnia']);
+        $this->modalidadEntrega = 'comedor';
         $this->seccionVista = 'menu';
-        session()->flash('exito', '¡Tu pedido fue enviado con éxito! Se descontó S/. ' . number_format($totalCobrado, 2) . ' de tu saldo.');
+        session()->flash('exito', '¡Tu pedido (' . $resumenModalidad . ') fue enviado con éxito! Se descontó S/. ' . number_format($totalCobrado, 2) . ' de tu saldo.');
     }
 
     public function updatedDni($value)

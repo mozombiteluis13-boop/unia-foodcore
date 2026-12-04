@@ -482,6 +482,55 @@
             </div>
 
             @if(count($seleccionados) > 0)
+                <div class="border-t pt-5 mb-6 space-y-4">
+                    <div>
+                        <label class="block text-xs font-extrabold text-gray-700 uppercase mb-2">
+                            📍 ¿Cómo recibirás tu pedido?
+                        </label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <button type="button"
+                                    wire:click="seleccionarModalidadEntrega('comedor')"
+                                    class="p-3.5 rounded-xl border text-left transition cursor-pointer flex items-center gap-3 {{ $modalidadEntrega === 'comedor' ? 'bg-emerald-50 border-emerald-500 text-emerald-950 shadow-sm' : 'bg-gray-50 border-gray-200 text-gray-700 hover:bg-gray-100' }}">
+                                <span class="text-xl">🍽️</span>
+                                <div>
+                                    <span class="block text-xs font-black uppercase">Comer en el Comedor</span>
+                                    <span class="block text-[11px] font-semibold text-gray-500">Iré a comer al comedor</span>
+                                </div>
+                            </button>
+
+                            <button type="button"
+                                    wire:click="seleccionarModalidadEntrega('delivery')"
+                                    class="p-3.5 rounded-xl border text-left transition cursor-pointer flex items-center gap-3 {{ $modalidadEntrega === 'delivery' ? 'bg-amber-50 border-amber-500 text-amber-950 shadow-sm' : 'bg-gray-50 border-gray-200 text-gray-700 hover:bg-gray-100' }}">
+                                <span class="text-xl">🛵</span>
+                                <div>
+                                    <span class="block text-xs font-black uppercase">Delivery (Solo UNIA)</span>
+                                    <span class="block text-[11px] font-semibold text-gray-500">Entrega dentro del campus UNIA</span>
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+
+                    @if($modalidadEntrega === 'delivery')
+                        <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4">
+                            <label class="block text-xs font-extrabold text-amber-950 uppercase mb-1.5">
+                                🏫 Descripción de tu ubicación dentro de la UNIA:
+                            </label>
+                            <input type="text"
+                                   wire:model.live="ubicacionUnia"
+                                   maxlength="200"
+                                   placeholder="Ej. Pabellón de Aulas 2do piso, aula 204 / Biblioteca / Residencia..."
+                                   class="w-full border rounded-xl p-3 text-sm font-semibold border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none bg-white text-gray-900">
+                            <p class="text-[11px] font-bold text-amber-800 mt-1.5">
+                                Solo entregas dentro del campus de la UNIA. Describe exactamente dónde te encuentras.
+                            </p>
+                        </div>
+                    @else
+                        <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl px-4 py-3 text-xs font-bold text-emerald-900">
+                            🍽️ Pedido registrado para ir a comer en el comedor.
+                        </div>
+                    @endif
+                </div>
+
                 <div class="border-t pt-4 mb-6 flex justify-between items-center bg-gray-50 p-4 rounded-xl">
                     <span class="text-xs font-extrabold text-gray-600 uppercase">Total a Descontar de tu Saldo:</span>
                     <span class="text-lg font-black text-emerald-700">

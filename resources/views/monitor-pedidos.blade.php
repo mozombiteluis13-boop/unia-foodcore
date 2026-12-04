@@ -157,13 +157,21 @@
                                 </td>
                                 <td class="p-4">
                                     @if($modalidad === 'delivery')
-                                        <div class="space-y-1">
+                                        <div class="space-y-1.5">
                                             <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300">
                                                 🛵 Delivery UNIA
                                             </span>
                                             <p class="text-[11px] font-semibold text-slate-200">
                                                 {{ $ubicacionUnia !== '' ? $ubicacionUnia : 'Sin descripción de ubicación' }}
                                             </p>
+                                            @if(!empty($c->latitud) && !empty($c->longitud))
+                                                <a href="https://www.google.com/maps/dir/?api=1&origin=-8.3565,-74.5685&destination={{ $c->latitud }},{{ $c->longitud }}&travelmode=walking"
+                                                   target="_blank"
+                                                   rel="noopener noreferrer"
+                                                   class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-300 text-[10px] font-extrabold uppercase transition">
+                                                    🧭 Cómo llegar / Ver ruta
+                                                </a>
+                                            @endif
                                         </div>
                                     @else
                                         <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">

@@ -17,6 +17,8 @@ class Consumo extends Model
         'estado',
         'modalidad_entrega',
         'ubicacion_unia',
+        'latitud',
+        'longitud',
     ];
 
     public function estudiante()

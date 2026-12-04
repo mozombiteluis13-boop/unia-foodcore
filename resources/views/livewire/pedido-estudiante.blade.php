@@ -511,19 +511,92 @@
                     </div>
 
                     @if($modalidadEntrega === 'delivery')
-                        <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4">
-                            <label class="block text-xs font-extrabold text-amber-950 uppercase mb-1.5">
-                                🏫 Descripción de tu ubicación dentro de la UNIA:
-                            </label>
-                            <input type="text"
-                                   wire:model.live="ubicacionUnia"
-                                   maxlength="200"
-                                   placeholder="Ej. Pabellón de Aulas 2do piso, aula 204 / Biblioteca / Residencia..."
-                                   class="w-full border rounded-xl p-3 text-sm font-semibold border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none bg-white text-gray-900">
-                            <p class="text-[11px] font-bold text-amber-800 mt-1.5">
-                                Solo entregas dentro del campus de la UNIA. Describe exactamente dónde te encuentras.
-                            </p>
+                        <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-3" wire:ignore>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label class="block text-xs font-extrabold text-amber-950 uppercase">
+                                    🗺️ Marca tu ubicación en el mapa de la UNIA:
+                                </label>
+                                <button type="button"
+                                        onclick="uniaUsarMiUbicacion()"
+                                        class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-[11px] font-black uppercase cursor-pointer">
+                                    📍 Usar mi ubicación
+                                </button>
+                            </div>
+
+                            <div id="mapa-estudiante-unia" class="w-full h-64 rounded-xl border border-amber-300 z-10"></div>
+
+                            <div>
+                                <label class="block text-xs font-extrabold text-amber-950 uppercase mb-1.5">
+                                    🏫 Descripción de tu ubicación dentro de la UNIA:
+                                </label>
+                                <input type="text"
+                                       wire:model.live="ubicacionUnia"
+                                       maxlength="200"
+                                       placeholder="Ej. Pabellón de Aulas 2do piso, aula 204 / Biblioteca / Residencia..."
+                                       class="w-full border rounded-xl p-3 text-sm font-semibold border-amber-300 focus:ring-2 focus:ring-amber-500 focus:outline-none bg-white text-gray-900">
+                                <p class="text-[11px] font-bold text-amber-800 mt-1.5">
+                                    Solo entregas dentro del campus de la UNIA. Toca el mapa o usa tu ubicación y describe dónde te encuentras.
+                                </p>
+                            </div>
                         </div>
+
+                        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+                        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+                        <script>
+                            (function () {
+                                const uniaCentro = [-8.3565, -74.5685];
+                                let mapaEst, marcadorEst;
+
+                                function iniciarMapaEstudiante() {
+                                    const el = document.getElementById('mapa-estudiante-unia');
+                                    if (!el || typeof L === 'undefined') return;
+                                    if (mapaEst) { mapaEst.remove(); }
+
+                                    mapaEst = L.map('mapa-estudiante-unia').setView(uniaCentro, 17);
+                                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                                        maxZoom: 19,
+                                        attribution: '&copy; OpenStreetMap'
+                                    }).addTo(mapaEst);
+
+                                    L.circle(uniaCentro, {
+                                        radius: 450,
+                                        color: '#d97706',
+                                        fillColor: '#f59e0b',
+                                        fillOpacity: 0.12
+                                    }).addTo(mapaEst);
+
+                                    mapaEst.on('click', function (e) {
+                                        ponerPin(e.latlng.lat, e.latlng.lng, 'Punto seleccionado en UNIA');
+                                    });
+                                }
+
+                                function ponerPin(lat, lng, texto) {
+                                    if (!mapaEst) return;
+                                    if (marcadorEst) {
+                                        marcadorEst.setLatLng([lat, lng]);
+                                    } else {
+                                        marcadorEst = L.marker([lat, lng], { draggable: true }).addTo(mapaEst);
+                                        marcadorEst.on('dragend', function () {
+                                            const pos = marcadorEst.getLatLng();
+                                            @this.call('establecerUbicacionMapa', pos.lat, pos.lng, 'Punto ajustado en UNIA');
+                                        });
+                                    }
+                                    @this.call('establecerUbicacionMapa', lat, lng, texto);
+                                }
+
+                                window.uniaUsarMiUbicacion = function () {
+                                    if (!navigator.geolocation) return;
+                                    navigator.geolocation.getCurrentPosition(function (pos) {
+                                        const lat = pos.coords.latitude;
+                                        const lng = pos.coords.longitude;
+                                        if (mapaEst) mapaEst.setView([lat, lng], 18);
+                                        ponerPin(lat, lng, 'Mi ubicación actual en UNIA');
+                                    });
+                                };
+
+                                setTimeout(iniciarMapaEstudiante, 150);
+                            })();
+                        </script>
                     @else
                         <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl px-4 py-3 text-xs font-bold text-emerald-900">
                             🍽️ Pedido registrado para ir a comer en el comedor.

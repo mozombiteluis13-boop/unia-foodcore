@@ -25,6 +25,12 @@ class PedidoEstudiante extends Component
     public array $presentacionSeleccionada = [];
     public string $modalidadEntrega = 'comedor';
     public string $ubicacionUnia = '';
+    public ?float $latitudEntrega = null;
+    public ?float $longitudEntrega = null;
+
+    private float $uniaLat = -8.3565;
+    private float $uniaLng = -74.5685;
+    private float $radioMaxGrados = 0.008;
 
     private function sistemaAbierto(): bool
     {
@@ -38,6 +44,8 @@ class PedidoEstudiante extends Component
 
             if ($modalidad === 'comedor') {
                 $this->ubicacionUnia = '';
+                $this->latitudEntrega = null;
+                $this->longitudEntrega = null;
             }
         }
     }
@@ -47,6 +55,23 @@ class PedidoEstudiante extends Component
         if ($value !== 'delivery') {
             $this->modalidadEntrega = 'comedor';
             $this->ubicacionUnia = '';
+            $this->latitudEntrega = null;
+            $this->longitudEntrega = null;
+        }
+    }
+
+    public function establecerUbicacionMapa(float $lat, float $lng, string $etiqueta = ''): void
+    {
+        if (abs($lat - $this->uniaLat) > $this->radioMaxGrados || abs($lng - $this->uniaLng) > $this->radioMaxGrados) {
+            session()->flash('error', '⚠️ Selecciona un punto dentro del campus de la UNIA.');
+            return;
+        }
+
+        $this->latitudEntrega = round($lat, 7);
+        $this->longitudEntrega = round($lng, 7);
+
+        if (trim($this->ubicacionUnia) === '' && trim($etiqueta) !== '') {
+            $this->ubicacionUnia = trim($etiqueta);
         }
     }
 
@@ -610,6 +635,10 @@ class PedidoEstudiante extends Component
                 session()->flash('error', '⚠️ ' . $errorUbicacion);
                 return;
             }
+            if ($this->latitudEntrega === null || $this->longitudEntrega === null) {
+                session()->flash('error', '⚠️ Presiona en el mapa o usa "Mi ubicación" para marcar tu punto dentro de la UNIA.');
+                return;
+            }
             $ubicacionLimpia = trim(preg_replace('/\s+/', ' ', $this->ubicacionUnia));
         }
 
@@ -717,6 +746,14 @@ class PedidoEstudiante extends Component
                 $payloadConsumo['ubicacion_unia'] = $modalidad === 'delivery' ? $ubicacionLimpia : null;
             }
 
+            if (Schema::hasColumn('consumos', 'latitud')) {
+                $payloadConsumo['latitud'] = $modalidad === 'delivery' ? $this->latitudEntrega : null;
+            }
+
+            if (Schema::hasColumn('consumos', 'longitud')) {
+                $payloadConsumo['longitud'] = $modalidad === 'delivery' ? $this->longitudEntrega : null;
+            }
+
             Consumo::create($payloadConsumo);
 
             $totalCobrado = $totalCalculado;
@@ -733,7 +770,7 @@ class PedidoEstudiante extends Component
             : 'Comer en el Comedor';
 
         $this->dispatch('reproducir-voz');
-        $this->reset(['seleccionados', 'dni', 'saldoActual', 'nombreEstudiante', 'kioscoAbierto', 'presentacionSeleccionada', 'ubicacionUnia']);
+        $this->reset(['seleccionados', 'dni', 'saldoActual', 'nombreEstudiante', 'kioscoAbierto', 'presentacionSeleccionada', 'ubicacionUnia', 'latitudEntrega', 'longitudEntrega']);
         $this->modalidadEntrega = 'comedor';
         $this->seccionVista = 'menu';
         session()->flash('exito', '¡Tu pedido (' . $resumenModalidad . ') fue enviado con éxito! Se descontó S/. ' . number_format($totalCobrado, 2) . ' de tu saldo.');
